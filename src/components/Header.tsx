@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
 }) => {
   return (
-    <header className="sticky top-0 z-40 flex flex-wrap md:flex-nowrap items-center justify-between gap-y-2.5 gap-x-4 md:gap-8 px-4 sm:px-6 py-3 bg-[#060913]/85 backdrop-blur-md border-b border-slate-800/60 shadow-lg">
+    <header className="sticky top-0 z-40 flex flex-wrap md:flex-nowrap items-center justify-between gap-y-2.5 gap-x-4 md:gap-8 px-4 sm:px-6 py-3 bg-[#faf9f5]/92 backdrop-blur-md border-b border-[#e8e6dc] shadow-[0_2px_12px_rgba(20,20,19,0.04)]">
       {/* Zone 1: Wordmark with Radar icon */}
       <a
         href="#overview"
@@ -34,21 +34,21 @@ export const Header: React.FC<HeaderProps> = ({
           e.preventDefault();
           onSelectTab('overview');
         }}
-        className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+        className="flex items-center gap-2.5 whitespace-nowrap shrink-0 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d97757]"
       >
-        <span className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 group-hover:border-cyan-400/60 transition-colors">
-          <Radar className="w-4 h-4 text-cyan-400" />
-          <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+        <span className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-[#d97757]/12 border border-[#d97757]/35 group-hover:border-[#d97757] transition-colors">
+          <Radar className="w-4 h-4 text-[#d97757]" />
+          <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#788c5d] animate-pulse" />
         </span>
-        <span className="text-lg font-bold tracking-tight text-white group-hover:text-cyan-300 transition-colors">
-          Trace<span className="text-cyan-400">Mind</span>
+        <span className="font-heading text-lg font-bold tracking-tight text-[#141413] group-hover:text-[#d97757] transition-colors">
+          Trace<span className="text-[#d97757]">Mind</span>
         </span>
       </a>
 
       {/* Zone 2: Navigation Links */}
       <nav
         aria-label="Primary Navigation"
-        className="order-3 md:order-2 w-full md:w-auto flex items-center gap-5 sm:gap-7 overflow-x-auto text-xs sm:text-sm font-medium text-slate-400 pt-1.5 md:pt-0 border-t md:border-t-0 border-slate-800/60"
+        className="order-3 md:order-2 w-full md:w-auto flex flex-wrap md:flex-nowrap items-center gap-4 sm:gap-6 font-heading text-xs sm:text-sm font-medium text-[#5c5a54] pt-1.5 md:pt-0 border-t md:border-t-0 border-[#e8e6dc]"
       >
         {NAV_ITEMS.map((item) => {
           const isCurrent = activeTab === item.id;
@@ -61,10 +61,10 @@ export const Header: React.FC<HeaderProps> = ({
                 e.preventDefault();
                 onSelectTab(item.id);
               }}
-              className={`relative py-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400 ${
+              className={`relative py-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d97757] ${
                 isCurrent
-                  ? 'text-white font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'text-[#141413] font-semibold'
+                  : 'text-[#5c5a54] hover:text-[#141413]'
               }`}
             >
               {item.label}
@@ -72,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <motion.span
                   layoutId="tracemind-nav-underline"
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  className="absolute inset-x-0 -bottom-[1px] h-0.5 bg-cyan-400 rounded-full shadow-[0_0_10px_rgba(34,211,238,0.8)]"
+                  className="absolute inset-x-0 -bottom-[1px] h-0.5 bg-[#d97757] rounded-full"
                 />
               )}
             </a>
@@ -85,7 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           type="button"
           onClick={() => onSelectTab('analyze')}
-          className="inline-flex items-center gap-1.5 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 font-bold px-3.5 sm:px-4 py-2 text-xs rounded-lg shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
+          className="tm-btn-primary px-3.5 sm:px-4 py-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d97757]"
         >
           <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
           New Log Analysis

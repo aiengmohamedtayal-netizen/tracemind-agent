@@ -34,12 +34,12 @@ export const InvestigateView: React.FC<InvestigateViewProps> = (props) => {
 
   return (
     <section className="space-y-6" aria-labelledby="investigate-title">
-      <div className="border-b border-slate-800/80 pb-5">
-        <p className="text-xs font-semibold text-cyan-400 font-mono tracking-wide uppercase">Investigation</p>
-        <h1 id="investigate-title" className="mt-1 text-2xl font-bold tracking-tight text-white">Understand what looked unusual &amp; what to check first</h1>
-        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">Start with flagged log rows in Events, then review the suggested read-only check in Recommendation.</p>
+      <div className="border-b border-[#e8e6dc] pb-5">
+        <p className="text-xs font-semibold text-[#d97757] font-mono tracking-wide uppercase">Investigation</p>
+        <h1 id="investigate-title" className="mt-1 text-2xl font-bold tracking-tight text-[#141413]">Understand what looked unusual &amp; what to check first</h1>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-[#5c5a54]">Start with flagged log rows in Events, then review the suggested read-only check in Recommendation.</p>
       </div>
-      <div role="tablist" aria-label="Investigation sections" className="flex flex-wrap gap-2 border-b border-slate-800/80 pb-3">
+      <div role="tablist" aria-label="Investigation sections" className="flex flex-wrap gap-2 border-b border-[#e8e6dc] pb-3">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const selected = section === tab.id;
@@ -52,23 +52,23 @@ export const InvestigateView: React.FC<InvestigateViewProps> = (props) => {
               aria-selected={selected}
               aria-controls={`${tabId}-panel`}
               onClick={() => setSection(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all cursor-pointer ${
                 selected
-                  ? 'bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 shadow-sm shadow-cyan-500/10'
-                  : 'bg-slate-900/60 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white'
+                  ? 'bg-[#141413] border border-[#141413] text-[#faf9f5] shadow-sm'
+                  : 'bg-[#e8e6dc]/60 border border-[#e8e6dc] text-[#141413] hover:bg-[#e8e6dc] hover:border-[#b0aea5]'
               }`}
             >
-              <Icon className="w-4 h-4" aria-hidden="true" /> {tab.label}
+              <Icon className={`w-4 h-4 ${selected ? 'text-[#d97757]' : 'text-[#5c5a54]'}`} aria-hidden="true" /> {tab.label}
             </button>
           );
         })}
       </div>
-      <p className="text-xs text-slate-400">{tabs.find((tab) => tab.id === section)?.description}</p>
+      <p className="text-xs text-[#5c5a54]">{tabs.find((tab) => tab.id === section)?.description}</p>
       <div id={`${tabId}-panel`} role="tabpanel" aria-labelledby={`${tabId}-${section}`}>
         {section === 'events' && <AnomaliesTableView {...props} />}
         {section === 'recommendation' && <PsoAgentView {...props} />}
         {section === 'evidence' && (
-          <Suspense fallback={<div className="min-h-[40vh] animate-pulse rounded-2xl bg-slate-900/60" aria-busy="true" aria-label="Loading model evidence" />}>
+          <Suspense fallback={<div className="min-h-[40vh] animate-pulse rounded-2xl bg-[#e8e6dc]" aria-busy="true" aria-label="Loading model evidence" />}>
             <DashboardView {...props} />
           </Suspense>
         )}

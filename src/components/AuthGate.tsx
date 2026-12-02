@@ -38,14 +38,14 @@ export function AuthGate({
   const [error,setError]=useState(initialError ?? ''); const [busy,setBusy]=useState(false);
   async function submit(event:FormEvent) { event.preventDefault(); setBusy(true); setError(''); try { await onAuthenticated(email,password,mode); } catch(e) { setError(e instanceof Error?e.message:'Unable to sign in. Please try again.'); } finally { setBusy(false); } }
   return (
-    <main className="min-h-screen grid place-items-center bg-[#060913] text-slate-100 p-5">
-      <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-[#0B0F19] border border-slate-800 p-8 shadow-2xl space-y-5">
+    <main className="min-h-screen grid place-items-center bg-[#faf9f5] text-[#141413] p-5">
+      <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-white border border-[#e8e6dc] p-8 shadow-[0_18px_48px_-12px_rgba(20,20,19,0.12)] space-y-5">
         <div>
-          <p className="text-sm text-cyan-400 font-semibold tracking-wide uppercase font-mono">TraceMind Incident Intelligence</p>
-          <h1 className="text-2xl font-bold mt-2 text-white">{mode === 'login' ? 'Sign in to TraceMind' : 'Create your account'}</h1>
-          <p className="text-slate-400 text-sm mt-2">Your analysis history and telemetry data are private to your account.</p>
+          <p className="text-xs text-[#d97757] font-heading font-semibold tracking-wider uppercase">TraceMind Incident Intelligence</p>
+          <h1 className="text-2xl font-bold mt-2 text-[#141413]">{mode === 'login' ? 'Sign in to TraceMind' : 'Create your account'}</h1>
+          <p className="text-[#5c5a54] text-sm mt-2">Your analysis history and telemetry data are private to your account.</p>
         </div>
-        <label className="block text-sm font-medium text-slate-300">
+        <label className="block text-sm font-medium text-[#141413]">
           Email address
           <input
             required
@@ -53,10 +53,10 @@ export function AuthGate({
             autoComplete="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-lg bg-slate-900 border border-slate-700/80 p-3 text-slate-100 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/50"
+            className="mt-1.5 w-full rounded-lg bg-[#faf9f5] border border-[#b0aea5] p-3 text-[#141413] focus:border-[#d97757] focus:outline-none focus:ring-2 focus:ring-[#d97757]/25"
           />
         </label>
-        <label className="block text-sm font-medium text-slate-300">
+        <label className="block text-sm font-medium text-[#141413]">
           Password
           <input
             required
@@ -66,21 +66,24 @@ export function AuthGate({
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             value={password}
             onChange={e => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg bg-slate-900 border border-slate-700/80 p-3 text-slate-100 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400/50"
+            className="mt-1.5 w-full rounded-lg bg-[#faf9f5] border border-[#b0aea5] p-3 text-[#141413] focus:border-[#d97757] focus:outline-none focus:ring-2 focus:ring-[#d97757]/25"
           />
-          <span className="text-xs text-slate-500 mt-1 block font-mono">At least 12 characters</span>
+          <span className="text-xs text-[#5c5a54] mt-1.5 block font-mono">At least 12 characters</span>
         </label>
-        {error && <p role="alert" className="text-sm text-rose-400 bg-rose-950/40 border border-rose-800/60 rounded-lg p-2.5">{friendlyError(error)}</p>}
+        {error && <p role="alert" className="text-sm text-[#a54e31] bg-[#d97757]/12 border border-[#d97757]/40 rounded-lg p-2.5">{friendlyError(error)}</p>}
         <button
           disabled={busy}
-          className="w-full rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-600 p-3 text-white font-medium hover:from-cyan-400 hover:to-indigo-500 transition-all shadow-lg shadow-cyan-500/20 disabled:opacity-50"
+          className="w-full rounded-lg bg-[#d97757] p-3 text-[#faf9f5] font-semibold hover:bg-[#c96646] transition-all shadow-md shadow-[#d97757]/25 disabled:opacity-50 cursor-pointer"
         >
           {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
         </button>
         <button
           type="button"
-          className="w-full text-sm text-cyan-400 hover:text-cyan-300 transition-colors"
-          onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+          className="w-full text-sm text-[#3a648f] hover:text-[#141413] font-medium transition-colors cursor-pointer"
+          onClick={() => {
+            setError('');
+            setMode(mode === 'login' ? 'register' : 'login');
+          }}
         >
           {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}
         </button>

@@ -171,11 +171,11 @@ export default function App() {
     });
   };
 
-  if (!sessionReady) return <div className="min-h-screen grid place-items-center bg-[#060913] text-slate-300 font-mono text-sm">Checking your session…</div>;
+  if (!sessionReady) return <div className="min-h-screen grid place-items-center bg-[#faf9f5] text-[#141413] font-mono text-sm">Checking your session…</div>;
   if (!user) return <AuthGate onAuthenticated={handleAuthenticate} initialError={sessionError}/>;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#060913] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#faf9f5] text-[#141413]">
       <Header
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -254,7 +254,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-800/60 bg-[#0B0F19]/80 px-4 sm:px-6 py-5 mt-16 text-slate-400">
+      <footer className="border-t border-[#e8e6dc] bg-[#e8e6dc]/45 px-4 sm:px-6 py-5 mt-16 text-[#5c5a54]">
         <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div>
             TraceMind — Event-Log Anomaly Detection (Isolation Forest), PSO Action Optimization &amp; Intelligent Agent Decision Support
@@ -263,7 +263,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsApiModalOpen(true)}
-              className="hover:text-cyan-400 underline underline-offset-2 cursor-pointer font-medium text-slate-300 transition-colors"
+              className="hover:text-[#d97757] underline underline-offset-2 cursor-pointer font-medium text-[#141413] transition-colors"
             >
               API Contracts &amp; Backend Integration Status
             </button>

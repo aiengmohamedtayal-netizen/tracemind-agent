@@ -226,15 +226,15 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       className="space-y-8"
     >
-      <div className="border-b border-slate-800/80 pb-5">
-        <div className="text-xs font-semibold text-cyan-400 font-mono tracking-wide uppercase mb-1">
+      <div className="border-b border-[#e8e6dc] pb-5">
+        <div className="text-xs font-semibold text-[#d97757] font-mono tracking-wide uppercase mb-1">
           Step 1 — Upload Logs
         </div>
-        <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
+        <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#141413]">
           Upload &amp; Analyze Event Logs
         </h1>
-        <p className="text-sm text-slate-400 mt-1 max-w-3xl">
-          Drop a CSV, JSON, JSONL, or plain .log/.txt file — or click <strong className="text-slate-200">Load Sample Data</strong> to test right away. TraceMind finds unusual rows and recommends a safe, read-only check.
+        <p className="text-sm text-[#5c5a54] mt-1 max-w-3xl">
+          Drop a CSV, JSON, JSONL, or plain .log/.txt file — or click <strong className="text-[#141413]">Load Sample Data</strong> to test right away. TraceMind finds unusual rows and recommends a safe, read-only check.
         </p>
       </div>
 
@@ -242,18 +242,18 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
         <div
           role="alert"
           data-testid="upload-error-banner"
-          className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-800 flex items-start justify-between gap-4 shadow-2xs"
+          className="bg-[#d97757]/12 border border-[#d97757]/40 rounded-xl p-4 text-sm text-[#7f3921] flex items-start justify-between gap-4 shadow-2xs"
         >
           <div>
-            <div className="font-bold text-red-900">
+            <div className="font-heading font-bold text-[#141413]">
               Pipeline Validation / Backend Request Error
             </div>
-            <p className="mt-1 text-xs text-red-800">{errorMessage}</p>
+            <p className="mt-1 text-xs text-[#7f3921]">{errorMessage}</p>
           </div>
           <button
             type="button"
             onClick={() => setErrorMessage(null)}
-            className="text-xs font-semibold text-red-700 hover:text-red-900 underline cursor-pointer shrink-0"
+            className="text-xs font-semibold text-[#a54e31] hover:text-[#141413] underline cursor-pointer shrink-0"
           >
             Dismiss
           </button>
@@ -267,19 +267,19 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
         {/* Left 7 Columns: File Upload & Raw Log Editor */}
         <div className="lg:col-span-7 space-y-6">
           <div className="tm-card p-6 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#e8e6dc]">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 className="text-base font-bold text-[#141413]">
                   01. Event-Log Payload (CSV / JSON / JSONL / TXT / LOG)
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">Telemetry CSVs use their supplied metrics; raw logs are analyzed from features measured in the log text.</p>
+                <p className="text-xs text-[#5c5a54] mt-0.5">Telemetry CSVs use their supplied metrics; raw logs are analyzed from features measured in the log text.</p>
               </div>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleLoadSampleData}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#2d547c] bg-[#6a9bcc]/15 hover:bg-[#6a9bcc]/25 border border-[#6a9bcc]/40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
                   Load Sample Data
@@ -290,7 +290,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
                     onClick={() =>
                       handleContentChange('', undefined, '', null)
                     }
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-red-600 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#5c5a54] hover:text-[#a54e31] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Clear Input
@@ -304,7 +304,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
               <div>
                 <label
                   htmlFor="dataset-name-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  className="block font-heading text-xs font-semibold text-[#141413] mb-1.5"
                 >
                   Dataset / Log Stream Identifier
                 </label>
@@ -314,7 +314,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
                   value={datasetName}
                   onChange={(e) => setDatasetName(e.target.value)}
                   placeholder="e.g., prod-gateway-telemetry.csv"
-                  className="tm-input w-full px-3 py-2 text-sm font-mono text-slate-900"
+                  className="tm-input w-full px-3 py-2 text-sm font-mono text-[#141413]"
                 />
               </div>
 
@@ -327,16 +327,16 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
                 onDrop={handleDrop}
                 className={`rounded-lg border border-dashed p-2.5 transition-colors ${
                   isDraggingFile
-                    ? 'border-blue-500 bg-blue-50/60'
-                    : 'border-slate-300 bg-slate-50/60 hover:border-slate-400'
+                    ? 'border-[#d97757] bg-[#d97757]/10'
+                    : 'border-[#b0aea5] bg-[#e8e6dc]/45 hover:border-[#141413]'
                 }`}
               >
                 <label
                   htmlFor="event-log-file-input"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1 cursor-pointer"
+                  className="flex items-center gap-1.5 font-heading text-xs font-semibold text-[#141413] mb-1 cursor-pointer"
                 >
                   <UploadCloud
-                    className="w-3.5 h-3.5 text-blue-600"
+                    className="w-3.5 h-3.5 text-[#d97757]"
                     aria-hidden="true"
                   />
                   Upload a Log File (.csv, .json, .jsonl, .log, .txt)
@@ -346,7 +346,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
                   type="file"
                   accept=".csv,.json,.jsonl,.ndjson,.log,.txt,.out,.syslog,.trace,text/csv,application/json,text/plain"
                   onChange={handleFileUpload}
-                  className="w-full text-xs text-slate-600 file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white file:text-slate-800 hover:file:bg-slate-100 cursor-pointer"
+                  className="w-full text-xs text-[#5c5a54] file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border file:border-[#b0aea5] file:text-xs file:font-semibold file:bg-[#faf9f5] file:text-[#141413] hover:file:bg-[#e8e6dc] cursor-pointer"
                 />
               </div>
             </div>
@@ -356,14 +356,14 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
               <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label
                   htmlFor="raw-log-textarea"
-                  className="text-xs font-semibold text-slate-700"
+                  className="font-heading text-xs font-semibold text-[#141413]"
                 >
                   Raw Event-Log Stream Content
                 </label>
                 {validationPreview ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-mono font-medium">
+                  <span className="inline-flex items-center gap-1 text-xs text-[#4f5f3a] font-mono font-medium">
                     <CheckCircle2
-                      className="w-3.5 h-3.5 text-emerald-600"
+                      className="w-3.5 h-3.5 text-[#788c5d]"
                       aria-hidden="true"
                     />
                     Validated: {validationPreview.recordCount}{' '}
@@ -371,7 +371,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
                     {validationPreview.services.length} services)
                   </span>
                 ) : (
-                  <span className="text-xs text-slate-500 font-mono">
+                  <span className="text-xs text-[#5c5a54] font-mono">
                     Upload a CSV, JSON, JSONL, or text log, or paste log content
                   </span>
                 )}
@@ -382,7 +382,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
                 value={rawContent}
                 onChange={(e) => handleContentChange(e.target.value)}
                 placeholder="Upload a log file above or paste structured CSV, JSON/JSONL, or raw text log lines..."
-                className="w-full p-3.5 text-xs font-mono bg-slate-950 text-slate-100 rounded-xl border border-slate-800 leading-relaxed focus:outline-2 focus:outline-blue-600 shadow-inner"
+                className="w-full p-3.5 text-xs font-mono bg-[#141413] text-[#faf9f5] placeholder:text-[#b0aea5] rounded-xl border border-[#b0aea5]/50 leading-relaxed focus:outline-2 focus:outline-[#d97757] shadow-inner"
               />
             </div>
           </div>
@@ -393,23 +393,23 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
           <details className="tm-card p-6 group" aria-label="Advanced model settings">
             <summary className="flex cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 className="text-base font-bold text-[#141413]">
                   Advanced model settings
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-[#5c5a54] mt-0.5">
                   Optional Isolation Forest and PSO controls. Defaults are ready for a standard analysis.
                 </p>
               </div>
-              <div className="p-2 rounded-lg bg-slate-100 text-slate-600">
+              <div className="p-2 rounded-lg bg-[#e8e6dc] text-[#141413]">
                 <Sliders className="w-4 h-4" aria-hidden="true" />
               </div>
             </summary>
 
-            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100 pt-5">
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[#e8e6dc] pt-5">
               <div>
                 <label
                   htmlFor="contamination-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block font-heading text-xs font-semibold text-[#141413] mb-1"
                 >
                   IForest Contamination (0.02–0.40)
                 </label>
@@ -433,7 +433,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
               <div>
                 <label
                   htmlFor="estimators-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block font-heading text-xs font-semibold text-[#141413] mb-1"
                 >
                   Isolation Trees (n_estimators)
                 </label>
@@ -457,7 +457,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
               <div>
                 <label
                   htmlFor="swarm-size-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block font-heading text-xs font-semibold text-[#141413] mb-1"
                 >
                   PSO Swarm Size (Particles)
                 </label>
@@ -481,7 +481,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
               <div>
                 <label
                   htmlFor="max-iter-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block font-heading text-xs font-semibold text-[#141413] mb-1"
                 >
                   PSO Max Iterations
                 </label>
@@ -505,7 +505,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
               <div>
                 <label
                   htmlFor="inertia-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block font-heading text-xs font-semibold text-[#141413] mb-1"
                 >
                   Inertia Weight (w)
                 </label>
@@ -529,7 +529,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
               <div>
                 <label
                   htmlFor="cognitive-input"
-                  className="block text-xs font-semibold text-slate-700 mb-1"
+                  className="block font-heading text-xs font-semibold text-[#141413] mb-1"
                 >
                   Cognitive / Social (c1, c2)
                 </label>
@@ -556,7 +556,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
           </details>
 
           {errorMessage && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-800 rounded-xl text-xs font-medium">
+            <div className="p-3 bg-[#d97757]/12 border border-[#d97757]/40 text-[#7f3921] rounded-xl text-xs font-medium">
               ⚠️ {errorMessage}
             </div>
           )}
@@ -574,7 +574,7 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
 
           {/* Pipeline Stage Tracker */}
           <div className="tm-card p-6">
-            <h3 className="text-sm font-bold text-slate-900 mb-3.5">
+            <h3 className="text-sm font-bold text-[#141413] mb-3.5">
               03. Pipeline Execution Status
             </h3>
             <div className="space-y-3">
@@ -587,27 +587,27 @@ evt-10,2026-11-16T12:09:00Z,catalog,SEARCH,192.168.1.17,48,0.01,31,630,520,200`;
                     key={step.id}
                     className={`p-3.5 rounded-xl border text-xs transition-all ${
                       isActive
-                        ? 'bg-blue-50/90 border-blue-300 text-blue-950 shadow-2xs'
+                        ? 'bg-[#6a9bcc]/14 border-[#6a9bcc]/50 text-[#141413] shadow-2xs'
                         : isDone
-                        ? 'bg-emerald-50/60 border-emerald-200 text-slate-800'
-                        : 'bg-slate-50/80 border-slate-200/90 text-slate-600'
+                        ? 'bg-[#788c5d]/14 border-[#788c5d]/45 text-[#141413]'
+                        : 'bg-[#e8e6dc]/45 border-[#e8e6dc] text-[#5c5a54]'
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold">
+                    <div className="flex items-center justify-between font-heading font-bold">
                       <span>{step.label}</span>
                       <span
                         className={`font-mono ${
                           isActive
-                            ? 'text-blue-700'
+                            ? 'text-[#3a648f]'
                             : isDone
-                            ? 'text-emerald-700'
-                            : 'text-slate-500'
+                            ? 'text-[#4f5f3a]'
+                            : 'text-[#5c5a54]'
                         }`}
                       >
                         {isActive ? 'ACTIVE' : isDone ? 'CONFIRMED' : 'STANDBY'}
                       </span>
                     </div>
-                    <p className="mt-1 text-slate-600 leading-relaxed">
+                    <p className="mt-1 text-[#5c5a54] leading-relaxed">
                       {step.detail}
                     </p>
                   </div>

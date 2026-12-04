@@ -1,21 +1,22 @@
 # TraceMind
 
-TraceMind analyzes authorized application or system event logs. The React client submits CSV, JSON, JSONL, or plain-text log data to a FastAPI service, which validates it, runs Isolation Forest anomaly detection, chooses a read-only investigation action with binary PSO, records a deterministic evidence-bound recommendation, and persists the run in SQLite.
+TraceMind analyzes authorized application or system event logs. The React client submits CSV, JSON, JSONL/NDJSON, or plain-text log data to a FastAPI service, which validates it, runs Isolation Forest anomaly detection, classifies event severity with a Random Forest `SeverityClassifier`, chooses a read-only investigation action with binary PSO, records a deterministic evidence-bound BDI recommendation, and persists the run in SQLite.
 
 ## Architecture
 
 ```text
 React / Vite → /api proxy → FastAPI routes → AnalysisOrchestrator
-                                              ├─ ingestion & validation
-                                              ├─ Isolation Forest
-                                              ├─ read-only action catalog + binary PSO
-                                              ├─ deterministic agent explanation
-                                              └─ SQLAlchemy repository → SQLite (WAL)
+                                              ├─ 1. ingestion & validation (telemetry + generic_log)
+                                              ├─ 2. Isolation Forest anomaly detection
+                                              ├─ 3. Random Forest SeverityClassifier
+                                              ├─ 4. read-only action catalog + binary PSO
+                                              ├─ 5. deterministic BDI-inspired agent explanation
+                                              └─ 6. SQLAlchemy repository → SQLite (WAL)
 ```
 
 The backend lives in [`backend/`](backend/). Its route handlers only parse HTTP requests and delegate to services; persistence is isolated in `app/db/repository.py`.
 
-The frontend uses tab-based state navigation (`Overview`, `Analyze`, `Investigate`, `History`) behind an authenticated `AuthGate` rather than client-side URL routing. It contains **no mock data** — if the FastAPI backend is unavailable, the UI reports `Backend Unavailable` instead of fabricating analysis results.
+The frontend uses a multi-page entry structure served by Vite (`index.html` at `/` for product overview and consolidated `#/docs` documentation; `app.html` at `/app` for the interactive React 19 workbench). Inside `/app`, four task-oriented destinations (`Overview`, `Analyze`, `Investigate`, `History`) sit behind an authenticated `AuthGate` with progressive disclosure (`<details>`) for model parameters, z-score deviations, PSO candidate matrices, visual charts, and BDI decision traces. There is **no mock data** — if the FastAPI backend is unavailable, the UI clearly indicates offline status instead of fabricating analysis results. For academic defense preparation, see [`DEFENSE_GUIDE.md`](DEFENSE_GUIDE.md).
 
 ## Requirements
 
@@ -89,21 +90,22 @@ Open `http://localhost:3000`. During local Vite development, requests to `/api` 
 - **Vite `--host=0.0.0.0`**: `npm run dev` intentionally binds to `0.0.0.0` so an evaluator on the same local network can open the live demo from their machine. To bind strictly to localhost, run `npm run dev -- --host=127.0.0.1`.
 - **Auth rate limiting**: `/api/auth/register` and `/api/auth/login` default to `5/minute` via `AUTH_RATE_LIMIT` in `backend/.env`. For live demos where repeated login attempts may occur, set `AUTH_RATE_LIMIT=30/minute` in `backend/.env` without disabling rate limiting.
 - **CORS methods**: `backend/app/main.py` allows `GET`, `POST`, and `DELETE`. Any future `PUT` or `PATCH` endpoint must add that method to `allow_methods`.
-- **Offline font fallback**: `index.html` loads Google Fonts over CDN; in offline demo environments the UI falls back cleanly to local system sans/monospace fonts.
+- **Local bundled fonts**: `Roboto` (headings/UI) and `Merriweather` (body prose) are bundled locally under `src/assets/fonts/` so typography renders consistently offline without CDN requests.
 
 ## API
 
 The frontend contract is served under `/api` (all analysis/history endpoints require a Bearer JWT from `/api/auth/register` or `/api/auth/login`; refresh tokens are stored in an `HttpOnly`, `SameSite=Strict` cookie):
 
-- `GET /api/health` (and root alias `GET /health`) — validates the SQLite connection and reports available models.
+- `GET /api/health` (and root alias `GET /health`) — validates the SQLite connection and reports available models (`IsolationForest`, `PSO`, `IntelligentAgent`, `SeverityClassifier`).
 - `POST /api/auth/register` / `POST /api/auth/login` / `POST /api/auth/refresh` / `POST /api/auth/logout` / `GET /api/auth/me` — Argon2 + JWT authentication with rotating refresh token families.
 - `POST /api/analyze` — accepts multipart (`file`, `dataset_name`, `format`, and model fields) or JSON `{dataset_name, format, content, config}`.
-- `GET /api/history?limit=20&offset=0` — returns `{ "runs": AnalysisRun[], "limit": 20, "offset": 0 }` (default `limit=20`, max `100`).
-- `GET /api/history/{run_id}` — returns the saved complete run.
+- `GET /api/history?limit=20&offset=0&include_events=false` — returns `{ "runs": AnalysisRun[], "limit": 20, "offset": 0 }` (default `limit=20`, max `100`; omits inline `events` by default for lightweight listing, pass `include_events=true` to inline events).
+- `GET /api/history/{run_id}` — returns the saved complete run including all evaluated events.
 - `GET /api/history/{run_id}/events` — returns `{ "events": EvaluatedEventRecord[] }`.
-- `DELETE /api/history/{run_id}` — atomically deletes the run and dependent event records.
+- `DELETE /api/history` — atomically deletes all saved runs and dependent event records owned by the authenticated user ("Clear Cache").
+- `DELETE /api/history/{run_id}` — atomically deletes a single run and its dependent event records.
 
-`POST /api/actions/simulate` remains intentionally unsupported: the UI treats it as disabled, and TraceMind does not execute actions on external systems. See [`docs/architecture/api-reference.md`](docs/architecture/api-reference.md) for full details.
+TraceMind is strictly advisory and read-only — it never executes live actions against external systems. See [`docs/architecture/api-reference.md`](docs/architecture/api-reference.md) and [`DEFENSE_GUIDE.md`](DEFENSE_GUIDE.md) for full details.
 
 ## Event data contract
 

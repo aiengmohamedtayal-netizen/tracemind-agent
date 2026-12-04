@@ -14,7 +14,7 @@ Executes `SELECT 1` through SQLAlchemy before reporting database readiness.
 {
   "status": "ok",
   "database": "sqlite_connected",
-  "models": ["IsolationForest", "PSO", "IntelligentAgent"]
+  "models": ["IsolationForest", "PSO", "IntelligentAgent", "SeverityClassifier"]
 }
 ```
 
@@ -81,13 +81,15 @@ The agent decision trace is additive and persisted inside `agent_recommendation`
 
 | Status | Implemented condition |
 |---:|---|
+| 400 | Malformed `Content-Length` header. |
 | 413 | `Content-Length`, JSON content, or multipart file exceeds `MAX_UPLOAD_SIZE_MB`. |
-| 422 | Invalid request configuration, malformed JSON, unsupported content type, invalid file encoding, parsing error, missing required event data, invalid numeric/timestamp value, duplicate event ID, or fewer than two records. |
+| 422 | Invalid request configuration, malformed JSON, unsupported content type, invalid file encoding, parsing error, missing required event data, invalid numeric/integer/timestamp value, duplicate event ID, or fewer than two records. |
+| 429 | Request rate limit exceeded (`ANALYZE_RATE_LIMIT`). |
 | 500 | Unexpected server error; detailed exception is logged but not returned. |
 
 ## `GET /api/history`
 
-Returns saved completed reports owned by the authenticated user, newest creation timestamp first, with offset pagination (`?limit=20&offset=0`, `limit` between `1` and `100`, `offset >= 0`).
+Returns saved completed reports owned by the authenticated user, newest creation timestamp first, with offset pagination (`?limit=20&offset=0&include_events=false`, `limit` between `1` and `100`, `offset >= 0`). By default (`include_events=false`), inline `events` arrays are omitted (`"events": []`) to keep list responses fast and compact; pass `include_events=true` or fetch `/api/history/{run_id}` for full event payloads.
 
 ```json
 { "runs": [/* AnalysisRun */], "limit": 20, "offset": 0 }
@@ -112,6 +114,14 @@ Returns the event records for a persisted run in insertion order.
 
 Missing runs return 404. No filtering, search, sort, or pagination query parameters are implemented server-side; the UI applies those operations to the returned records.
 
+## `DELETE /api/history`
+
+Atomically clears all saved runs and dependent event records owned by the authenticated user and invalidates the repository summary cache.
+
+| Status | Result |
+|---:|---|
+| 204 | No response body |
+
 ## `DELETE /api/history/{run_id}`
 
 Deletes the run and dependent event records in one database transaction.
@@ -123,4 +133,4 @@ Deletes the run and dependent event records in one database transaction.
 
 ## Unsupported route
 
-`POST /api/actions/simulate` is not implemented. The UI button is disabled and the route would return 404 if called.
+`POST /api/actions/simulate` is not implemented. TraceMind is strictly advisory and read-only and does not execute remediation actions against external systems.

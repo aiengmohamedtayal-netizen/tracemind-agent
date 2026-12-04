@@ -41,9 +41,9 @@ The exhaustive baseline evaluates every candidate action under the same fitness 
 
 | PSO seed | PSO selected action | PSO fitness | Exhaustive fitness | Optimality gap | Converged iteration |
 |---:|---|---:|---:|---:|---:|
-| 7 | ACT-A | 36.9500 | 36.9500 | 0.0000 | 0 |
-| 42 | ACT-A | 36.9500 | 36.9500 | 0.0000 | 0 |
-| 99 | ACT-A | 36.9500 | 36.9500 | 0.0000 | 0 |
+| 7 | ACT-A | 36.9500 | 36.9500 | 0.0000 | None |
+| 42 | ACT-A | 36.9500 | 36.9500 | 0.0000 | None |
+| 99 | ACT-A | 36.9500 | 36.9500 | 0.0000 | None |
 
 An optimality gap is defined as `exhaustive fitness - PSO fitness`; zero means this fixture's PSO output equals the exhaustive best action. No tested seed had a non-zero gap. This is a small fixed candidate set, not a proof that PSO always reaches a global optimum.
 

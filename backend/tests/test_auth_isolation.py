@@ -30,6 +30,8 @@ def test_auth_rotation_logout_and_resource_isolation(client, valid_events):
     assert client.post("/api/auth/refresh", cookies={"tracemind_refresh": ""}).status_code == 401
     assert client.post("/api/auth/logout", headers=aheaders).status_code == 204
     assert client.post("/api/auth/refresh").status_code == 401
+    # Logout also succeeds without a valid bearer header (e.g. expired access JWT)
+    assert client.post("/api/auth/logout").status_code == 204
     bob_client.close()
 
 
@@ -83,6 +85,8 @@ def test_production_settings_reject_missing_or_short_jwt_secret():
 
     with pytest.raises(ValidationError):
         Settings(app_env="production", jwt_secret="local-development-secret-change-before-deploy-32chars")
+    with pytest.raises(ValidationError):
+        Settings(app_env="production", jwt_secret="replace-with-a-random-secret-of-at-least-32-characters")
     with pytest.raises(ValidationError):
         Settings(app_env="production", jwt_secret="short")
     with pytest.raises(ValidationError):

@@ -133,3 +133,25 @@ def test_empty_evidence_is_explicitly_handled_without_action():
     assert trace["selected_intention"]["status"] == "no_recommendation"
     assert len(trace["missing_evidence"]) >= 3
     assert all(not step["command_or_action"].startswith("!") for step in recommendation["execution_steps"])
+
+
+def test_generic_log_actions_have_specific_objectives():
+    from app.services.action_catalog import build_candidate_actions
+    from app.services.anomaly_detection import detect_anomalies
+    from app.services.ingestion import parse_event_content
+    from app.services.pso_optimizer import optimize_actions
+
+    content = "\n".join([
+        "17/06/09 20:10:40 INFO spark.Context: Stage 1 started",
+        "17/06/09 20:10:41 INFO spark.Context: Stage 1 running",
+        "17/06/09 20:10:42 ERROR spark.Executor: OutOfMemoryError exception stacktrace",
+        "17/06/09 20:10:43 INFO spark.Context: Stage 1 done",
+    ])
+    parsed = parse_event_content(content, "LOG")
+    detection = detect_anomalies(parsed, contamination=0.25, n_estimators=25, random_seed=42)
+    candidates = build_candidate_actions(detection.events, detection.summary)
+    pso = optimize_actions(candidates, swarm_size=12, max_iterations=8, inertia_weight=0.72, cognitive_coeff=1.49, social_coeff=1.49, random_seed=42)
+    recommendation = build_recommendation(detection.events, detection.summary, pso.payload)
+    plans = recommendation["decision_trace"]["candidate_plans"]
+    assert len(plans) == 5
+    assert all("supplied read-only candidate action" not in plan["objective"] for plan in plans)

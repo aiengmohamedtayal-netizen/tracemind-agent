@@ -61,3 +61,13 @@ def test_parses_structured_csv_and_jsonl_log_shapes():
     jsonl_events = parse_event_content(jsonl, "JSONL")
     assert [event["event_id"] for event in jsonl_events] == ["line_1", "line_2"]
     assert jsonl_events[1]["status_code"] is None
+
+
+def test_rejects_fractional_status_code_and_incomplete_telemetry_csv(valid_events):
+    bad_status = [dict(valid_events[0], status_code=200.5), dict(valid_events[1])]
+    with pytest.raises(ValidationError, match="status_code must be an integer"):
+        parse_event_content(json.dumps(bad_status), "JSON")
+
+    partial_csv = "event_id,timestamp,service,latency_ms,error_rate,cpu_pct\ne1,2026-11-01T08:00:00Z,auth,20,0.01,10\ne2,2026-11-01T08:01:00Z,auth,22,0.01,12"
+    with pytest.raises(ValidationError, match="missing required columns"):
+        parse_event_content(partial_csv, "CSV")

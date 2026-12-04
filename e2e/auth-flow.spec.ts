@@ -15,7 +15,7 @@ test('register, analyze, inspect, persist, logout and restore through browser', 
   page.on('response', response=>{ if(response.url().includes('/api/analyze')) console.log('E2E analyze status',response.status()); });
   const responseCookies:string[]=[];
   page.on('response', async response=>{ if(response.url().includes('/api/auth/') && ['register','login','refresh'].some(s=>response.url().endsWith(`/auth/${s}`))) responseCookies.push(...(response.headers()['set-cookie']?[response.headers()['set-cookie']]:[])); });
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.getByRole('heading',{name:'Sign in'})).toBeVisible();
   await page.getByRole('button',{name:'New here? Create an account'}).click();
   await page.getByLabel('Email address').fill(email);
@@ -38,31 +38,31 @@ test('register, analyze, inspect, persist, logout and restore through browser', 
   await page.screenshot({path:testInfo.outputPath('authenticated-overview.png'),fullPage:true});
 
   await page.getByRole('button',{name:'New Log Analysis'}).click();
-  await page.getByLabel('Dataset / Log Stream Identifier').fill('browser-e2e.json');
-  await page.getByLabel('Raw Event-Log Stream Content').fill(JSON.stringify(dataset));
-  await page.getByRole('button',{name:'Run TraceMind Analysis Pipeline'}).click();
+  await page.getByLabel('Name This Analysis').fill('browser-e2e.json');
+  await page.getByLabel('Log Content (Upload Above or Paste Here)').fill(JSON.stringify(dataset));
+  await page.getByRole('button',{name:'Analyze Logs'}).click();
   const invalidControls=await page.locator(':invalid').evaluateAll(els=>els.map(el=>({tag:el.tagName,id:(el as HTMLElement).id,message:(el as HTMLInputElement).validationMessage,outer:el.outerHTML.slice(0,240)})));
   expect(invalidControls).toEqual([]);
   await expect(page.getByRole('heading',{name:'browser-e2e.json'})).toBeVisible({timeout:30000});
-  await page.getByRole('link',{name:'Investigate'}).click();
+  await page.getByRole('link',{name:/Investigate/}).click();
   await page.getByRole('tab',{name:'Recommendation'}).click();
-  await expect(page.getByText('Intelligent Agent Reasoning')).toBeVisible();
-  await expect(page.getByRole('heading',{name:/PSO Action Optimization/})).toBeVisible();
+  await expect(page.getByText('Why TraceMind Recommends This')).toBeVisible();
+  await expect(page.getByRole('heading',{name:/Recommended Next Step/})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('investigation-recommendation.png'),fullPage:true});
   await page.getByRole('link',{name:'History'}).click();
   await expect(page.getByText('browser-e2e.json',{exact:true})).toBeVisible();
 
   await page.waitForTimeout(62000);
   await page.getByRole('button',{name:'New Log Analysis'}).click();
-  await page.getByLabel('Dataset / Log Stream Identifier').fill('after-expiry.json');
-  await page.getByLabel('Raw Event-Log Stream Content').fill(JSON.stringify(dataset));
-  await page.getByRole('button',{name:'Run TraceMind Analysis Pipeline'}).click();
+  await page.getByLabel('Name This Analysis').fill('after-expiry.json');
+  await page.getByLabel('Log Content (Upload Above or Paste Here)').fill(JSON.stringify(dataset));
+  await page.getByRole('button',{name:'Analyze Logs'}).click();
   await expect(page.getByRole('heading',{name:'after-expiry.json'})).toBeVisible({timeout:30000});
   const afterRefresh=(await context.cookies()).find(c=>c.name==='tracemind_refresh');
   expect(afterRefresh?.value).not.toEqual(cookie?.value);
   await page.getByRole('button',{name:'Sign out'}).click();
   await expect(page.getByRole('heading',{name:'Sign in'})).toBeVisible();
-  await page.goto('/#history');
+  await page.goto('/app#history');
   await expect(page.getByRole('heading',{name:'Sign in'})).toBeVisible();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(password);
@@ -70,11 +70,14 @@ test('register, analyze, inspect, persist, logout and restore through browser', 
   await expect(page.getByRole('button',{name:'New Log Analysis'})).toBeVisible();
   await page.getByRole('link',{name:'History'}).click();
   await expect(page.getByText('browser-e2e.json',{exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Home',exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#hero-canvas')).toBeVisible();
 });
 
 test('login errors, validation, responsive auth and missing refresh fail closed',async({page,context})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.getByRole('heading',{name:'Sign in'})).toBeVisible();
   await page.getByLabel('Email address').fill(`missing-${Date.now()}@example.com`);
   await page.getByLabel('Password').fill('not-a-valid-password');

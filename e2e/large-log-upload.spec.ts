@@ -24,7 +24,7 @@ test('analyzes a 100,000-row telemetry CSV in the browser', async ({ page }) => 
     );
   }
 
-  await page.goto('/');
+  await page.goto('/app');
   await page.getByRole('button', { name: 'New here? Create an account' }).click();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill('local-large-log-e2e-password-2026');
@@ -32,7 +32,7 @@ test('analyzes a 100,000-row telemetry CSV in the browser', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'New Log Analysis' })).toBeVisible();
 
   await page.getByRole('button', { name: 'New Log Analysis' }).click();
-  await page.getByLabel('Dataset / Log Stream Identifier').fill(filename);
+  await page.getByLabel('Name This Analysis').fill(filename);
   await page.locator('#event-log-file-input').setInputFiles({
     name: filename,
     mimeType: 'text/csv',
@@ -44,7 +44,7 @@ test('analyzes a 100,000-row telemetry CSV in the browser', async ({ page }) => 
     (response) => response.url().includes('/api/analyze') && response.request().method() === 'POST',
     { timeout: 150_000 },
   );
-  await page.getByRole('button', { name: 'Run TraceMind Analysis Pipeline' }).click();
+  await page.getByRole('button', { name: 'Analyze Logs' }).click();
   const response = await analyzeResponse;
   expect(response.status()).toBe(200);
   await expect(page.getByRole('heading', { name: filename })).toBeVisible({ timeout: 150_000 });
@@ -52,7 +52,7 @@ test('analyzes a 100,000-row telemetry CSV in the browser', async ({ page }) => 
   await page.getByRole('link', { name: 'History' }).click();
   const runRow = page.getByRole('row').filter({ hasText: filename });
   await expect(runRow).toBeVisible();
-  page.once('dialog', (dialog) => dialog.accept());
   await runRow.getByRole('button', { name: /^Delete run / }).click();
-  await expect(runRow).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(runRow).toHaveCount(0, { timeout: 15_000 });
 });

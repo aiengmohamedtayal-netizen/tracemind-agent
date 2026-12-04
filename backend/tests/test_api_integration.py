@@ -30,13 +30,27 @@ def test_health_and_complete_analysis_lifecycle(client, valid_events):
     run_id = report["run_id"]
     history_page = client.get("/api/history?limit=1&offset=0", headers=auth).json()
     assert history_page["runs"][0]["run_id"] == run_id
+    assert history_page["runs"][0]["events"] == []
     assert history_page["limit"] == 1
     assert history_page["offset"] == 0
+    full_history_page = client.get("/api/history?limit=1&offset=0&include_events=true", headers=auth).json()
+    assert len(full_history_page["runs"][0]["events"]) == len(valid_events)
     assert client.get("/api/history?limit=1&offset=1", headers=auth).json()["runs"] == []
-    assert client.get(f"/api/history/{run_id}", headers=auth).json()["run_id"] == run_id
+    assert len(client.get(f"/api/history/{run_id}", headers=auth).json()["events"]) == len(valid_events)
     assert len(client.get(f"/api/history/{run_id}/events", headers=auth).json()["events"]) == len(valid_events)
     assert client.delete(f"/api/history/{run_id}", headers=auth).status_code == 204
     assert client.get(f"/api/history/{run_id}", headers=auth).status_code == 404
+
+    # Verify bulk clear endpoint removes all runs for the authenticated user without affecting other users.
+    other = client.post("/api/auth/register", json={"email": "other-clear@example.com", "password": "correct horse battery staple"}).json()
+    other_auth = {"Authorization": f"Bearer {other['access_token']}"}
+    assert client.post("/api/analyze", json={"dataset_name": "other.json", "format": "JSON", "content": json.dumps(valid_events)}, headers=other_auth).status_code == 200
+    assert client.post("/api/analyze", json={"dataset_name": "bulk1.json", "format": "JSON", "content": json.dumps(valid_events)}, headers=auth).status_code == 200
+    assert client.post("/api/analyze", json={"dataset_name": "bulk2.json", "format": "JSON", "content": json.dumps(valid_events)}, headers=auth).status_code == 200
+    assert len(client.get("/api/history", headers=auth).json()["runs"]) == 2
+    assert client.delete("/api/history", headers=auth).status_code == 204
+    assert client.get("/api/history", headers=auth).json()["runs"] == []
+    assert len(client.get("/api/history", headers=other_auth).json()["runs"]) == 1
 
 
 def test_invalid_data_is_reported_without_persistence(client, valid_events):

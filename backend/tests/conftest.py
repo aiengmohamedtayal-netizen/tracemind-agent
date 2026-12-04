@@ -17,12 +17,16 @@ def client(tmp_path, monkeypatch):
     import app.db.models as models_module
     import app.db.repository as repository_module
     import app.main as main_module
-    for module in (database_module, models_module, repository_module, routes_module, main_module):
+    import app.services.auth as auth_module
+    for module in (database_module, models_module, auth_module, repository_module, routes_module, main_module):
         importlib.reload(module)
     from app.db.database import Base, engine
     Base.metadata.create_all(bind=engine)
-    with TestClient(main_module.app) as test_client:
-        yield test_client
+    try:
+        with TestClient(main_module.app) as test_client:
+            yield test_client
+    finally:
+        engine.dispose()
 
 
 @pytest.fixture()

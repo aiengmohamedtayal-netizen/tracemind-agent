@@ -191,3 +191,79 @@ test('filterAndSortEvents filters and sorts backend event records without mutati
   const csv = exportEventsToCsv(onlyAnomalies);
   assert.ok(csv.includes('EVT-2'));
 });
+
+test('parseEventLogContent rejects invalid numeric values in strict telemetry CSV', () => {
+  const badStatus = `event_id,timestamp,service,latency_ms,error_rate,cpu_pct,memory_mb,payload_bytes,status_code
+EVT-1,2026-11-01T08:00:00Z,auth,20,0.01,10,256,128,200.5
+EVT-2,2026-11-01T08:01:00Z,auth,22,0.01,12,256,128,200`;
+  assert.throws(() => parseEventLogContent(badStatus, 'CSV'), /status_code.*whole number/i);
+
+  const badCpu = `event_id,timestamp,service,latency_ms,error_rate,cpu_pct,memory_mb,payload_bytes,status_code
+EVT-1,2026-11-01T08:00:00Z,auth,20,0.01,150,256,128,200
+EVT-2,2026-11-01T08:01:00Z,auth,22,0.01,12,256,128,200`;
+  assert.throws(() => parseEventLogContent(badCpu, 'CSV'), /cpu_pct.*between 0 and 100/i);
+});
+
+test('filterAndSortEvents sinks null numeric metrics and exportEventsToCsv applies RFC-4180 escaping', () => {
+  const mixedEvents: EvaluatedEventRecord[] = [
+    {
+      event_id: 'EVT-NULL',
+      timestamp: '2026-11-01T08:00:00Z',
+      service: 'spark.Executor',
+      event_type: 'ERROR',
+      source_ip: '',
+      latency_ms: null,
+      error_rate: null,
+      cpu_pct: null,
+      memory_mb: null,
+      payload_bytes: null,
+      status_code: null,
+      anomaly_score: 0.92,
+      isolation_depth: 2.1,
+      is_anomaly: true,
+      severity: 'critical',
+      ml_severity: 'critical',
+      ml_severity_confidence: 0.99,
+      primary_driver: 'error_term',
+      message: 'Failed on "stage 1", retrying\nnext line',
+      feature_contributions: [],
+    },
+    {
+      event_id: 'EVT-ZERO',
+      timestamp: '2026-11-01T08:01:00Z',
+      service: 'api',
+      event_type: 'OK',
+      source_ip: '10.0.0.1',
+      latency_ms: 0,
+      error_rate: 0,
+      cpu_pct: 5,
+      memory_mb: 128,
+      payload_bytes: 64,
+      status_code: 200,
+      anomaly_score: 0.12,
+      isolation_depth: 10.5,
+      is_anomaly: false,
+      severity: 'normal',
+      ml_severity: 'normal',
+      ml_severity_confidence: 0.98,
+      primary_driver: 'latency_ms',
+      message: 'ok',
+      feature_contributions: [],
+    },
+  ];
+
+  const asc = filterAndSortEvents(mixedEvents, {
+    searchQuery: '',
+    onlyAnomalies: false,
+    severityFilter: 'all',
+    serviceFilter: 'all',
+    sortBy: 'latency_ms',
+    sortDirection: 'asc',
+  });
+  assert.equal(asc[0].event_id, 'EVT-ZERO');
+  assert.equal(asc[1].event_id, 'EVT-NULL');
+
+  const csv = exportEventsToCsv(mixedEvents);
+  assert.ok(csv.startsWith('event_id,timestamp,service,event_type,source_ip,latency_ms,error_rate,cpu_pct,memory_mb,payload_bytes,status_code,anomaly_score,isolation_depth,is_anomaly,severity,ml_severity,ml_severity_confidence,primary_driver,message'));
+  assert.ok(csv.includes('"Failed on ""stage 1"", retrying\nnext line"'));
+});

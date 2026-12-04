@@ -130,7 +130,7 @@ try {
             $env:JWT_SECRET = 'local-development-secret-change-before-deploy-32chars'
         }
 
-        $requiredImports = 'import fastapi, uvicorn, sqlalchemy, pydantic_settings, multipart, numpy, sklearn, pwdlib, jwt, alembic, slowapi, email_validator, psycopg'
+        $requiredImports = 'import fastapi, uvicorn, sqlalchemy, pydantic_settings, multipart, numpy, sklearn, pwdlib, jwt, alembic, slowapi, email_validator'
         & $pythonLauncher -c $requiredImports *> $null
         if ($LASTEXITCODE -ne 0) {
             Write-Host 'Installing FastAPI dependencies...' -ForegroundColor Yellow
@@ -204,7 +204,8 @@ try {
 
     Write-Host ''
     Write-Host 'TraceMind is ready.' -ForegroundColor Green
-    Write-Host "Web app: $frontendUrl"
+    Write-Host "Landing page: $frontendUrl/"
+    Write-Host "Workbench app: $frontendUrl/app"
     Write-Host "API health: $apiUrl/api/health"
     Write-Host 'Database: local SQLite at data\tracemind.db'
     Write-Host "Service logs: $logDirectory"

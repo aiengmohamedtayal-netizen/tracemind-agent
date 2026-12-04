@@ -53,9 +53,10 @@ FRONTEND_PID=$!
 
 echo ""
 echo "==> TraceMind is running:"
-echo "    Frontend: http://localhost:$FRONTEND_PORT"
-echo "    Backend:  http://localhost:$BACKEND_PORT"
-echo "    API Docs: http://localhost:$BACKEND_PORT/docs"
+echo "    Frontend:  http://localhost:$FRONTEND_PORT"
+echo "    Workbench: http://localhost:$FRONTEND_PORT/app"
+echo "    Backend:   http://localhost:$BACKEND_PORT"
+echo "    API Docs:  http://localhost:$BACKEND_PORT/docs"
 echo ""
 echo "Press Ctrl+C to stop both servers."
 

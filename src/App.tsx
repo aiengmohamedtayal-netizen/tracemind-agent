@@ -19,12 +19,18 @@ import { OverviewView } from './components/OverviewView';
 import { HistoryReportsView } from './components/HistoryReportsView';
 import { ApiContractModal } from './components/ApiContractModal';
 import { AuthGate, AuthUser } from './components/AuthGate';
-import { authenticate, endSession, restoreSession } from './services/api';
+
+const VALID_TABS: NavTabId[] = ['overview', 'analyze', 'investigate', 'history'];
+
+function tabFromHash(): NavTabId | null {
+  const cleaned = window.location.hash.replace(/^#/, '').toLowerCase() as NavTabId;
+  return VALID_TABS.includes(cleaned) ? cleaned : null;
+}
 
 export default function App() {
-  const [user,setUser]=useState<AuthUser|null>(null);
-  const [sessionReady,setSessionReady]=useState(false);
-  const [sessionError,setSessionError]=useState<string|null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTabId>('overview');
   const [runs, setRuns] = useState<AnalysisRun[]>([]);
   const [activeRunId, setActiveRunId] = useState<string>('');
@@ -38,24 +44,51 @@ export default function App() {
   const [isApiModalOpen, setIsApiModalOpen] = useState<boolean>(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const hydratingPromisesRef = useRef<Map<string, Promise<AnalysisRun | null>>>(new Map());
 
-  useEffect(()=>{
-    restoreSession()
+  useEffect(() => {
+    traceMindApi
+      .restoreSession()
       .then(({ user: restoredUser, error }) => {
         setUser(restoredUser);
         setSessionError(error);
+        if (restoredUser) {
+          const initialTab = tabFromHash();
+          if (initialTab) setActiveTab(initialTab);
+        }
       })
-      .finally(()=>setSessionReady(true));
-  },[]);
+      .finally(() => setSessionReady(true));
+  }, []);
 
-  useEffect(()=>{
-    const expire=()=>{setRuns([]);setActiveRunId('');setUser(null);};
-    window.addEventListener('tracemind:session-expired',expire);
-    return ()=>window.removeEventListener('tracemind:session-expired',expire);
-  },[]);
+  useEffect(() => {
+    if (!user) return;
+    const onHashChange = () => {
+      const next = tabFromHash();
+      if (next) setActiveTab(next);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [user]);
 
-  const handleAuthenticate = async (email:string,password:string,mode:'login'|'register') => {
-    const authenticated=await authenticate(email,password,mode);
+  const navigateToTab = useCallback((tab: NavTabId) => {
+    setActiveTab(tab);
+    if (window.location.hash !== `#${tab}`) {
+      window.history.replaceState(null, '', `#${tab}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    const expire = () => {
+      setRuns([]);
+      setActiveRunId('');
+      setUser(null);
+    };
+    window.addEventListener('tracemind:session-expired', expire);
+    return () => window.removeEventListener('tracemind:session-expired', expire);
+  }, []);
+
+  const handleAuthenticate = async (email: string, password: string, mode: 'login' | 'register') => {
+    const authenticated = await traceMindApi.authenticate(email, password, mode);
     setSessionError(null);
     setUser(authenticated as AuthUser);
   };
@@ -139,6 +172,36 @@ export default function App() {
   const activeRun = runs.find((r) => r.run_id === activeRunId) || runs[0] || null;
   const backendReachable = Boolean(healthStatus?.reachable);
 
+  const ensureRunLoaded = useCallback(async (runId: string): Promise<AnalysisRun | null> => {
+    const existing = runs.find((r) => r.run_id === runId);
+    if (existing && (existing.events.length > 0 || existing.isolation_forest.total_events === 0)) {
+      return existing;
+    }
+    const inflight = hydratingPromisesRef.current.get(runId);
+    if (inflight) {
+      return inflight;
+    }
+    const promise = traceMindApi
+      .fetchAnalysisRunById(runId)
+      .then((fullRun) => {
+        setRuns((prev) => prev.map((r) => (r.run_id === runId ? fullRun : r)));
+        return fullRun;
+      })
+      .catch(() => existing || null)
+      .finally(() => {
+        hydratingPromisesRef.current.delete(runId);
+      });
+    hydratingPromisesRef.current.set(runId, promise);
+    return promise;
+  }, [runs]);
+
+  useEffect(() => {
+    if (!user || !activeRun) return;
+    if (activeRun.events.length === 0 && activeRun.isolation_forest.total_events > 0) {
+      ensureRunLoaded(activeRun.run_id);
+    }
+  }, [user, activeRun, ensureRunLoaded]);
+
   const handleRunAnalysis = async (params: {
     datasetName: string;
     rawContent: string;
@@ -157,7 +220,7 @@ export default function App() {
 
   const handleInspectEvent = (event: EvaluatedEventRecord) => {
     setSelectedEvent(event);
-    setActiveTab('investigate');
+    navigateToTab('investigate');
   };
 
   const handleDeleteRun = async (runId: string) => {
@@ -171,14 +234,35 @@ export default function App() {
     });
   };
 
-  if (!sessionReady) return <div className="min-h-screen grid place-items-center bg-[#faf9f5] text-[#141413] font-mono text-sm">Checking your session…</div>;
-  if (!user) return <AuthGate onAuthenticated={handleAuthenticate} initialError={sessionError}/>;
+  const handleClearHistory = async () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    hydratingPromisesRef.current.clear();
+    await traceMindApi.clearAnalysisHistory();
+    setRuns([]);
+    setActiveRunId('');
+    setSelectedEvent(null);
+    setLoadError(null);
+    setIsLoadingRuns(false);
+  };
+
+  if (!sessionReady) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-[#faf9f5] text-[#141413] text-sm">
+        <div className="px-6 py-4 rounded-xl border border-[#e8e6dc] bg-white shadow-sm">
+          Checking your session…
+        </div>
+      </div>
+    );
+  }
+  if (!user) return <AuthGate onAuthenticated={handleAuthenticate} initialError={sessionError} />;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#faf9f5] text-[#141413]">
       <Header
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={navigateToTab}
         anomalyCount={activeRun?.isolation_forest.anomalous_events_count || 0}
       />
 
@@ -193,9 +277,10 @@ export default function App() {
         isCheckingHealth={isCheckingHealth}
         onRefreshHealth={loadWorkspaceData}
         onOpenApiModal={() => setIsApiModalOpen(true)}
+        onClearHistory={handleClearHistory}
         userEmail={user.email}
         onSignOut={async () => {
-          await endSession();
+          await traceMindApi.endSession();
           setRuns([]);
           setUser(null);
         }}
@@ -209,7 +294,7 @@ export default function App() {
             backendReachable={backendReachable}
             loadError={loadError}
             onRetry={loadWorkspaceData}
-            onNavigate={setActiveTab}
+            onNavigate={navigateToTab}
             onInspectEvent={handleInspectEvent}
           />
         )}
@@ -217,7 +302,7 @@ export default function App() {
         {activeTab === 'analyze' && (
           <UploadAnalyzeView
             onRunAnalysis={handleRunAnalysis}
-            onAnalysisCompleted={() => setActiveTab('overview')}
+            onAnalysisCompleted={() => navigateToTab('overview')}
           />
         )}
 
@@ -230,7 +315,7 @@ export default function App() {
             onSelectEvent={setSelectedEvent}
             onInspectEvent={handleInspectEvent}
             onRetry={loadWorkspaceData}
-            onNavigate={setActiveTab}
+            onNavigate={navigateToTab}
             loadError={loadError}
           />
         )}
@@ -245,11 +330,13 @@ export default function App() {
             onSelectRun={(runId) => {
               setActiveRunId(runId);
               setSelectedEvent(null);
-              setActiveTab('overview');
+              navigateToTab('overview');
             }}
+            onEnsureRunLoaded={ensureRunLoaded}
             onDeleteRun={handleDeleteRun}
+            onClearHistory={handleClearHistory}
             onRefreshHistory={loadWorkspaceData}
-            onNavigate={setActiveTab}
+            onNavigate={navigateToTab}
           />
         )}
       </main>
@@ -257,7 +344,7 @@ export default function App() {
       <footer className="border-t border-[#e8e6dc] bg-[#e8e6dc]/45 px-4 sm:px-6 py-5 mt-16 text-[#5c5a54]">
         <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div>
-            TraceMind — Event-Log Anomaly Detection (Isolation Forest), PSO Action Optimization &amp; Intelligent Agent Decision Support
+            TraceMind — Automated Log Health Review &amp; Safe Investigation Guidance
           </div>
           <div className="flex items-center gap-4">
             <button
@@ -265,7 +352,7 @@ export default function App() {
               onClick={() => setIsApiModalOpen(true)}
               className="hover:text-[#d97757] underline underline-offset-2 cursor-pointer font-medium text-[#141413] transition-colors"
             >
-              API Contracts &amp; Backend Integration Status
+              Developer API Reference
             </button>
           </div>
         </div>

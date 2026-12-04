@@ -2,7 +2,13 @@ import { API_CONFIG } from '../../config/api';
 import { ApiConnectionState } from '../../types/tracemind';
 import { ApiClientError, apiRequest, setAccessToken } from './client';
 import { submitEventLogAnalysis } from './analysis';
-import { deleteAnalysisRunById, fetchAnalysisHistory } from './history';
+import {
+  clearAnalysisHistory,
+  deleteAnalysisRunById,
+  fetchAnalysisHistory,
+  fetchAnalysisRunById,
+  fetchAnalysisRunEvents,
+} from './history';
 
 export interface SessionRestoreResult {
   user: { id: number; email: string; role: string } | null;
@@ -101,14 +107,23 @@ export async function checkBackendHealth(
 export const traceMindApi = {
   getBaseUrl: () => API_CONFIG.baseUrl,
   hasExplicitEnvConfig: () => API_CONFIG.hasExplicitEnvConfig,
+  authenticate,
+  restoreSession,
+  endSession,
   checkBackendHealth,
   fetchAnalysisHistory,
+  fetchAnalysisRunById,
+  fetchAnalysisRunEvents,
   deleteAnalysisRunById,
+  clearAnalysisHistory,
   submitEventLogAnalysis,
 };
 
 export {
   submitEventLogAnalysis,
   fetchAnalysisHistory,
+  fetchAnalysisRunById,
+  fetchAnalysisRunEvents,
   deleteAnalysisRunById,
+  clearAnalysisHistory,
 };

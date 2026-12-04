@@ -18,6 +18,17 @@ export const DEFAULT_ANALYSIS_CONFIG: AnalysisConfig = {
 };
 
 export const MAX_UPLOAD_FILE_BYTES = 25 * 1024 * 1024; // Matches the backend limit.
+export const SAMPLE_TELEMETRY_CSV = `event_id,timestamp,service,event_type,source_ip,latency_ms,error_rate,cpu_pct,memory_mb,payload_bytes,status_code,message
+EVT-9001,2026-11-16T12:00:00Z,auth-service,TOKEN_VERIFY,10.0.1.12,38,0.002,32,940,1024,200,Nominal auth verify
+EVT-9002,2026-11-16T12:00:15Z,auth-service,TOKEN_VERIFY,10.0.1.15,41,0.003,35,950,1100,200,Nominal auth verify
+EVT-9003,2026-11-16T12:00:30Z,payment-gateway,CHARGE_AUTH,10.0.2.51,58,0.005,42,1120,2048,200,Nominal charge
+EVT-9004,2026-11-16T12:00:45Z,payment-gateway,CHARGE_AUTH,198.51.100.77,1890,0.680,96,3840,32768,503,Upstream timeout storm on payment-gateway
+EVT-9005,2026-11-16T12:01:00Z,payment-gateway,CHARGE_AUTH,198.51.100.77,2140,0.740,98,4010,49152,504,Gateway pool exhausted
+EVT-9006,2026-11-16T12:01:15Z,order-api,CREATE_ORDER,10.0.3.20,62,0.004,38,1080,1800,200,Nominal order
+EVT-9007,2026-11-16T12:01:30Z,order-api,CREATE_ORDER,10.0.3.21,67,0.005,40,1095,1920,200,Nominal order
+EVT-9008,2026-11-16T12:01:45Z,inventory-db,QUERY_STOCK,10.0.4.18,22,0.001,28,1540,768,200,Nominal read
+EVT-9009,2026-11-16T12:02:00Z,inventory-db,QUERY_STOCK,10.0.4.19,25,0.001,30,1550,820,200,Nominal read
+EVT-9010,2026-11-16T12:02:15Z,api-gateway,PROXY_ROUTE,203.0.113.45,1620,0.520,91,3100,24576,502,Bad gateway fan-out spike`;
 const REQUIRED_TELEMETRY_COLUMNS = [
   'event_id', 'timestamp', 'service', 'latency_ms', 'error_rate', 'cpu_pct',
   'memory_mb', 'payload_bytes', 'status_code',
@@ -230,16 +241,33 @@ function parseCsvRows(text: string): string[][] {
 
 function validateRawRecord(raw: Record<string, unknown>, index: number): RawEventLogRecord {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error(`Event record at index ${index} is not a valid object.`);
+    throw new Error(`Event record at row ${index + 1} is not a valid object.`);
   }
 
-  const toNumber = (val: unknown, fallback: number): number => {
-    if (typeof val === 'number' && Number.isFinite(val)) return val;
-    if (typeof val === 'string' && val.trim() !== '') {
-      const n = Number(val);
-      if (Number.isFinite(n)) return n;
+  const parseStrictNumber = (
+    val: unknown,
+    field: string,
+    min: number,
+    max?: number,
+    requireInteger = false
+  ): number => {
+    const parsed =
+      typeof val === 'number'
+        ? val
+        : typeof val === 'string' && val.trim() !== ''
+        ? Number(val)
+        : Number.NaN;
+    if (!Number.isFinite(parsed)) {
+      throw new Error(`Row ${index + 1}: "${field}" must be a valid number.`);
     }
-    return fallback;
+    if (requireInteger && !Number.isInteger(parsed)) {
+      throw new Error(`Row ${index + 1}: "${field}" must be a whole number.`);
+    }
+    if (parsed < min || (max !== undefined && parsed > max)) {
+      const range = max !== undefined ? `between ${min} and ${max}` : `${min} or higher`;
+      throw new Error(`Row ${index + 1}: "${field}" must be ${range}.`);
+    }
+    return parsed;
   };
 
   return {
@@ -248,12 +276,12 @@ function validateRawRecord(raw: Record<string, unknown>, index: number): RawEven
     service: String(raw.service || raw.component || 'unknown'),
     event_type: String(raw.event_type || raw.type || 'UNKNOWN'),
     source_ip: String(raw.source_ip || raw.ip || ''),
-    latency_ms: Math.max(0, toNumber(raw.latency_ms ?? raw.latency, 0)),
-    error_rate: Math.max(0, Math.min(1, toNumber(raw.error_rate ?? raw.err_rate, 0))),
-    cpu_pct: Math.max(0, Math.min(100, toNumber(raw.cpu_pct ?? raw.cpu, 0))),
-    memory_mb: Math.max(0, toNumber(raw.memory_mb ?? raw.memory, 0)),
-    payload_bytes: Math.max(0, toNumber(raw.payload_bytes ?? raw.bytes, 0)),
-    status_code: Math.round(toNumber(raw.status_code ?? raw.status, 200)),
+    latency_ms: parseStrictNumber(raw.latency_ms ?? raw.latency, 'latency_ms', 0),
+    error_rate: parseStrictNumber(raw.error_rate ?? raw.err_rate, 'error_rate', 0, 1),
+    cpu_pct: parseStrictNumber(raw.cpu_pct ?? raw.cpu, 'cpu_pct', 0, 100),
+    memory_mb: parseStrictNumber(raw.memory_mb ?? raw.memory, 'memory_mb', 0),
+    payload_bytes: parseStrictNumber(raw.payload_bytes ?? raw.bytes, 'payload_bytes', 0),
+    status_code: parseStrictNumber(raw.status_code ?? raw.status, 'status_code', 100, 599, true),
     message: raw.message ? String(raw.message) : undefined,
   };
 }
@@ -359,16 +387,33 @@ export function filterAndSortEvents(
   });
 
   return filtered.sort((a, b) => {
-    const cmp =
-      options.sortBy === 'timestamp'
-        ? (a.timestamp ?? '').localeCompare(b.timestamp ?? '')
-        : Number(a[options.sortBy]) - Number(b[options.sortBy]);
+    if (options.sortBy === 'timestamp') {
+      const cmp = (a.timestamp ?? '').localeCompare(b.timestamp ?? '');
+      return options.sortDirection === 'asc' ? cmp : -cmp;
+    }
+    const aVal = a[options.sortBy];
+    const bVal = b[options.sortBy];
+    const aMissing = aVal === null || aVal === undefined || Number.isNaN(Number(aVal));
+    const bMissing = bVal === null || bVal === undefined || Number.isNaN(Number(bVal));
+    if (aMissing && bMissing) return 0;
+    if (aMissing) return 1;
+    if (bMissing) return -1;
+    const cmp = Number(aVal) - Number(bVal);
     return options.sortDirection === 'asc' ? cmp : -cmp;
   });
 }
 
+function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const text = String(value);
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
 /**
- * Generates a downloadable CSV string from evaluated event records returned by the backend.
+ * Generates an RFC-4180 downloadable CSV string from evaluated event records returned by the backend.
  */
 export function exportEventsToCsv(events: EvaluatedEventRecord[]): string {
   const headers = [
@@ -381,12 +426,16 @@ export function exportEventsToCsv(events: EvaluatedEventRecord[]): string {
     'error_rate',
     'cpu_pct',
     'memory_mb',
+    'payload_bytes',
     'status_code',
     'anomaly_score',
     'isolation_depth',
     'is_anomaly',
     'severity',
+    'ml_severity',
+    'ml_severity_confidence',
     'primary_driver',
+    'message',
   ];
   const rows = events.map((e) =>
     [
@@ -399,13 +448,100 @@ export function exportEventsToCsv(events: EvaluatedEventRecord[]): string {
       e.error_rate,
       e.cpu_pct,
       e.memory_mb,
+      e.payload_bytes,
       e.status_code,
       e.anomaly_score,
       e.isolation_depth,
       e.is_anomaly,
       e.severity,
+      e.ml_severity ?? '',
+      e.ml_severity_confidence ?? '',
       e.primary_driver,
-    ].join(',')
+      e.message ?? '',
+    ]
+      .map(escapeCsvCell)
+      .join(',')
   );
   return [headers.join(','), ...rows].join('\n');
+}
+
+const METRIC_LABELS: Record<string, string> = {
+  latency_ms: 'Response time (latency)',
+  error_rate: 'Error rate',
+  cpu_pct: 'CPU usage',
+  memory_mb: 'Memory usage',
+  payload_bytes: 'Request size',
+  status_code: 'HTTP status code',
+  status_error_indicator: 'HTTP error status (4xx/5xx)',
+  message_length_bytes: 'Message length',
+  word_count: 'Word count',
+  digit_count: 'Numbers in message',
+  punctuation_count: 'Symbols / punctuation',
+  uppercase_ratio: 'Uppercase letters',
+  severity_rank: 'Log severity level',
+  error_term: 'Error keywords',
+  warning_term: 'Warning keywords',
+  exception_term: 'Exception / stack trace',
+  component_frequency: 'Rare source / service',
+  template_frequency: 'Unusual message pattern',
+  rare_token_ratio: 'Rare words in message',
+  timestamp_gap_seconds: 'Unusual time gap',
+};
+
+/** Converts an internal feature/metric identifier into plain English for non-technical users. */
+export function humanizeMetricName(metric: string | null | undefined): string {
+  if (!metric) return 'Unusual activity';
+  return METRIC_LABELS[metric] || metric.replace(/_/g, ' ');
+}
+
+/** Translates technical API or validation errors into calm, actionable plain English. */
+export function formatFriendlyError(err: unknown): { message: string; detail: string | null } {
+  const raw = err instanceof Error ? err.message : String(err || 'Something went wrong.');
+  const lower = raw.toLowerCase();
+
+  if (lower.includes('413') || lower.includes('25 mb') || lower.includes('exceeds the')) {
+    return {
+      message: 'This file is larger than the 25 MB upload limit. Try uploading a smaller slice of your logs.',
+      detail: raw,
+    };
+  }
+  if (lower.includes('429') || lower.includes('rate limit')) {
+    return {
+      message: 'Too many requests in a short time. Please wait a moment and try again.',
+      detail: raw,
+    };
+  }
+  if (lower.includes('network') || lower.includes('failed to fetch') || lower.includes('unreachable') || lower.includes('econnrefused')) {
+    return {
+      message: 'TraceMind could not reach the analysis service. Make sure the local server is running, then try again.',
+      detail: raw,
+    };
+  }
+  if (lower.includes('timeout') || lower.includes('timed out') || lower.includes('aborted')) {
+    return {
+      message: 'The analysis took longer than expected. Try a smaller file or retry in a moment.',
+      detail: raw,
+    };
+  }
+  if (lower.includes('missing required') || lower.includes('missing fields') || lower.includes('recognized telemetry')) {
+    return {
+      message: 'We could not read the columns in this file. Check that your CSV has valid headers, or upload plain logs as a .log or .txt file.',
+      detail: raw,
+    };
+  }
+  if (lower.includes('at least two')) {
+    return {
+      message: 'Please include at least 2 log rows so TraceMind can compare normal and unusual behavior.',
+      detail: raw,
+    };
+  }
+  if (lower.includes('backend request')) {
+    const cleaned = raw.replace(/^Backend request\s+\w+\s+\S+\s+failed\s*\(\d+\):\s*/i, '');
+    return {
+      message: cleaned || 'The analysis could not be completed. Please check your file and try again.',
+      detail: raw,
+    };
+  }
+
+  return { message: raw, detail: null };
 }

@@ -24,6 +24,7 @@ const NAV_ITEMS: { id: NavTabId; label: string }[] = [
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
+  anomalyCount,
 }) => {
   return (
     <header className="sticky top-0 z-40 flex flex-wrap md:flex-nowrap items-center justify-between gap-y-2.5 gap-x-4 md:gap-8 px-4 sm:px-6 py-3 bg-[#faf9f5]/92 backdrop-blur-md border-b border-[#e8e6dc] shadow-[0_2px_12px_rgba(20,20,19,0.04)]">
@@ -67,7 +68,17 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'text-[#5c5a54] hover:text-[#141413]'
               }`}
             >
-              {item.label}
+              <span className="inline-flex items-center gap-1.5">
+                <span>{item.label}</span>
+                {item.id === 'investigate' && anomalyCount > 0 && (
+                  <span
+                    className="inline-flex items-center justify-center rounded-full bg-[#d97757]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#a54e31]"
+                    title={`${anomalyCount} unusual events found in active run`}
+                  >
+                    {anomalyCount}
+                  </span>
+                )}
+              </span>
               {isCurrent && (
                 <motion.span
                   layoutId="tracemind-nav-underline"
@@ -81,7 +92,13 @@ export const Header: React.FC<HeaderProps> = ({
       </nav>
 
       {/* Zone 3: Primary Action */}
-      <div className="order-2 md:order-3 flex items-center shrink-0">
+      <div className="order-2 md:order-3 flex items-center gap-3 shrink-0">
+        <a
+          href="/"
+          className="text-xs font-heading font-medium text-[#5c5a54] hover:text-[#141413] underline-offset-4 hover:underline transition-colors whitespace-nowrap px-1.5 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d97757]"
+        >
+          Home
+        </a>
         <button
           type="button"
           onClick={() => onSelectTab('analyze')}

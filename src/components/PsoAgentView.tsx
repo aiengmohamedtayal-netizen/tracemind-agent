@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  AlertCircle,
+  BarChart3,
+  CheckCircle2,
   ClipboardCheck,
   Cpu,
   Database,
-  Play,
   RefreshCw,
   ServerCrash,
   ShieldCheck,
@@ -14,6 +14,10 @@ import {
 } from 'lucide-react';
 import { AnalysisRun } from '../types/tracemind';
 import { NavTabId } from './Header';
+
+const ModelEvidenceCharts = lazy(() =>
+  import('./DashboardView').then((m) => ({ default: m.DashboardView }))
+);
 
 interface PsoAgentViewProps {
   run: AnalysisRun | null;
@@ -31,6 +35,7 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
   onRetry,
 }) => {
   const [completedSteps, setCompletedSteps] = useState<Record<number, boolean>>({});
+  const [showVisualCharts, setShowVisualCharts] = useState(false);
 
   const toggleStep = (stepNumber: number) => {
     setCompletedSteps((prev) => ({
@@ -44,10 +49,6 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
       <div className="space-y-6" aria-busy="true">
         <div className="h-14 bg-[#e8e6dc] rounded-xl animate-pulse" />
         <div className="h-64 tm-card p-6 animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 h-80 tm-card p-6 animate-pulse" />
-          <div className="lg:col-span-6 h-80 tm-card p-6 animate-pulse" />
-        </div>
       </div>
     );
   }
@@ -60,17 +61,6 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         className="space-y-8"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e8e6dc] pb-5">
-          <div>
-            <div className="font-heading text-xs font-semibold text-[#3a648f] mb-1.5">
-              Particle Swarm Optimization &amp; Intelligent Agent
-            </div>
-            <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#141413]">
-              PSO Action Optimization &amp; Intelligent Agent Decision Support
-            </h1>
-          </div>
-        </div>
-
         <div className="tm-card p-10 text-center max-w-2xl mx-auto">
           <div className="w-11 h-11 rounded-xl bg-[#e8e6dc] text-[#141413] flex items-center justify-center mx-auto mb-3">
             {!backendReachable ? (
@@ -81,22 +71,18 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
           </div>
           <h2 className="text-base font-bold text-[#141413]">
             {!backendReachable
-              ? 'Backend Unavailable — No PSO or Agent Results Loaded'
-              : 'No PSO Optimization or Agent Recommendations Available'}
+              ? 'Analysis service is currently offline'
+              : 'No recommendations yet'}
           </h2>
           <p className="text-xs text-[#5c5a54] mt-1.5 leading-relaxed">
             {!backendReachable
-              ? 'The frontend does not fabricate PSO candidate fitness scores or Intelligent Agent recommendations. Connect to the FastAPI backend or upload an event log once the server is available.'
-              : 'Upload and analyze an event log via POST /analyze to inspect real Particle Swarm Optimization candidate rankings, convergence telemetry, and Intelligent Agent execution runbooks.'}
+              ? 'Start the local backend server and click Retry to load your saved recommendations.'
+              : 'Upload and analyze a log file to see plain-English next steps and safe investigation checks.'}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={onRetry}
-              className="tm-btn-secondary px-4 py-2 text-xs"
-            >
+            <button type="button" onClick={onRetry} className="tm-btn-secondary px-4 py-2 text-xs">
               <RefreshCw className="w-3.5 h-3.5 text-[#5c5a54]" aria-hidden="true" />
-              Retry Backend Connection
+              Retry Connection
             </button>
             <button
               type="button"
@@ -104,7 +90,7 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
               className="tm-btn-primary px-4 py-2 text-xs"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              Upload Event Log
+              Analyze Logs
             </button>
           </div>
         </div>
@@ -117,320 +103,119 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
   const verifiedCount = Object.values(completedSteps).filter(Boolean).length;
   const totalSteps = agent.execution_steps.length;
   const progressPct = totalSteps > 0 ? Math.round((verifiedCount / totalSteps) * 100) : 0;
+  const allGuardrailsPassed =
+    agent.guardrails_checked.length > 0 && agent.guardrails_checked.every((g) => g.passed);
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-8"
+      className="space-y-6"
     >
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e8e6dc] pb-5">
-        <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#5c5a54] mb-1.5">
-            <span>
-              Run ID: <strong className="font-mono text-[#141413]">{run.run_id}</strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Swarm Size: <strong className="font-mono text-[#141413]">{pso.swarm_size} Particles</strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Converged Iteration:{' '}
-              <strong className="font-mono text-[#4f5f3a]">
-                {pso.converged_at_iteration != null && pso.converged_at_iteration > 0
-                  ? `#${pso.converged_at_iteration}`
-                  : 'Initial swarm'}
-              </strong>
+      {/* Plain-English Recommendation Hero Card */}
+      <section className="tm-card p-6 border-l-4 border-l-[#788c5d] space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 text-xs font-heading font-semibold text-[#4f5f3a]">
+              <ShieldCheck className="w-4 h-4 text-[#788c5d]" aria-hidden="true" />
+              Advisory Only — Read-Only Investigation Plan (Never Modifies Your Servers)
+            </div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#141413]">
+              Recommended Next Step: {pso.selected_action.title}
+            </h2>
+            <p className="text-sm text-[#3f3e39] max-w-3xl leading-relaxed">
+              {pso.selected_action.description}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#788c5d]/15 border border-[#788c5d]/35 px-3 py-1.5 font-heading font-semibold text-[#4f5f3a]">
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              {allGuardrailsPassed
+                ? `All ${agent.guardrails_checked.length} safety checks passed`
+                : 'Read-only verified'}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#141413]">
-            PSO Action Optimization &amp; Intelligent Agent Decision Support
-          </h1>
         </div>
 
-        <div className="flex flex-col items-start md:items-end gap-1.5">
-          <button
-            type="button"
-            disabled
-            title="Disabled: requires backend endpoint POST /api/actions/simulate"
-            className="tm-btn-secondary px-4 py-2 text-xs whitespace-nowrap shrink-0 opacity-60 cursor-not-allowed"
-          >
-            <Play className="w-3.5 h-3.5 text-[#5c5a54]" aria-hidden="true" />
-            Simulate Selected Action ({pso.selected_action.action_id})
-          </button>
-          <span className="inline-flex items-start md:items-center gap-1.5 text-[11px] text-[#5c5a54] max-w-sm md:text-right leading-snug">
-            <AlertCircle className="w-3 h-3 text-[#d97757] shrink-0 mt-0.5 md:mt-0" aria-hidden="true" />
-            <span>Action simulation disabled: backend endpoint <code className="font-mono text-[#141413]">POST /api/actions/simulate</code> is not yet implemented.</span>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3 border-t border-[#e8e6dc] text-xs text-[#5c5a54]">
+          <span>
+            Focus area:{' '}
+            <strong className="font-mono text-[#141413]">{pso.selected_action.target_subsystem}</strong>
+          </span>
+          <span>
+            Estimated review time:{' '}
+            <strong className="font-mono text-[#141413]">
+              ~{pso.selected_action.execution_latency_sec}s
+            </strong>
+          </span>
+          <span>
+            Data clarity:{' '}
+            <strong className="font-mono text-[#141413]">{evidenceCoverage}%</strong>
           </span>
         </div>
-      </div>
-
-      {/* PSO Objective Function & Candidate Action Matrix */}
-      <section className="tm-card overflow-hidden">
-        <div className="p-6 border-b border-[#e8e6dc] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-[#6a9bcc]" aria-hidden="true" />
-              <h2 className="text-base font-bold text-[#141413]">
-                01. Candidate Read-Only Checks Ranked by PSO
-              </h2>
-            </div>
-            <p className="text-xs text-[#5c5a54] mt-1">
-              PSO compares 5 safe investigation checks and picks the highest overall score — balancing expected usefulness (
-              <strong className="font-mono text-[#141413]">
-                {Math.round(pso.optimal_weights.mitigation_weight * 100)}%
-              </strong>
-              ), low risk (
-              <strong className="font-mono text-[#141413]">
-                {Math.round(pso.optimal_weights.sla_safety_weight * 100)}%
-              </strong>
-              ), low effort cost (
-              <strong className="font-mono text-[#141413]">
-                {Math.round(pso.optimal_weights.cost_weight * 100)}%
-              </strong>
-              ), and speed (
-              <strong className="font-mono text-[#141413]">
-                {Math.round(pso.optimal_weights.speed_weight * 100)}%
-              </strong>
-              ).
-            </p>
-          </div>
-          <div
-            className="text-xs font-mono text-[#141413] bg-[#e8e6dc]/75 border border-[#b0aea5]/50 px-3 py-1.5 rounded-lg tabular-nums shrink-0"
-            title="Baseline equals the combined notional cost of running all 5 candidate checks"
-          >
-            All-5 Checks Cost: ${pso.baseline_cost_usd} &rarr; Selected:{' '}
-            <strong className="text-[#4f5f3a]">${pso.optimized_cost_usd} (-{pso.estimated_savings_pct}% saved)</strong>
-          </div>
-        </div>
-
-        {pso.candidate_actions.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#5c5a54]">
-            No candidate remediation actions returned by the backend PSO solver for this run.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#e8e6dc] bg-[#e8e6dc]/55 text-xs font-semibold text-[#5c5a54]">
-                  <th className="py-3 px-4">Rank / ID</th>
-                  <th className="py-3 px-4">Candidate Remediation Action</th>
-                  <th className="py-3 px-4">Target Subsystem</th>
-                  <th className="py-3 px-4 text-right">Mitigation Efficacy</th>
-                  <th className="py-3 px-4 text-right">Est. Cost (USD)</th>
-                  <th className="py-3 px-4 text-right">SLA Risk Score</th>
-                  <th className="py-3 px-4 text-right">Exec Latency</th>
-                  <th className="py-3 px-4 text-right">PSO Fitness</th>
-                  <th className="py-3 px-4">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e8e6dc] text-xs">
-                {pso.candidate_actions.map((act, idx) => (
-                  <tr
-                    key={act.action_id}
-                    className={
-                      act.is_selected
-                        ? 'bg-[#6a9bcc]/15 font-medium'
-                        : 'hover:bg-[#e8e6dc]/35 transition-colors'
-                    }
-                  >
-                    <td className="py-3.5 px-4 font-mono text-[#141413] whitespace-nowrap">
-                      <span className={act.is_selected ? 'font-bold text-[#3a648f]' : 'text-[#5c5a54]'}>
-                        #{idx + 1}
-                      </span>{' '}
-                      · <span className="font-semibold">{act.action_id}</span>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-heading font-bold text-[#141413]">{act.title}</div>
-                      <div className="text-[#5c5a54] font-mono text-[11px] mt-0.5">
-                        {act.action_code}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-[#5c5a54] whitespace-nowrap">
-                      {act.target_subsystem}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#4f5f3a] font-bold whitespace-nowrap">
-                      {act.mitigation_efficacy_pct}%
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#141413] whitespace-nowrap">
-                      ${act.estimated_cost_usd}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap">
-                      <span
-                        className={
-                          act.sla_risk_score <= 18
-                            ? 'text-[#141413]'
-                            : 'text-[#a54e31] font-semibold'
-                        }
-                      >
-                        {act.sla_risk_score}/100
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#5c5a54] whitespace-nowrap">
-                      {act.execution_latency_sec}s
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-[#141413] whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <div className="w-12 h-1.5 bg-[#e8e6dc] rounded-full overflow-hidden hidden sm:block">
-                          <div
-                            style={{ width: `${Math.min(100, act.composite_fitness)}%` }}
-                            className={`h-full rounded-full ${
-                              act.is_selected ? 'bg-[#6a9bcc]' : 'bg-[#b0aea5]'
-                            }`}
-                          />
-                        </div>
-                        <span>{act.composite_fitness.toFixed(2)}</span>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {act.is_selected ? (
-                        <span className="font-heading text-[#3a648f] font-bold">
-                          Selected Best Check
-                        </span>
-                      ) : (
-                        <span className="font-heading text-[#5c5a54]">Alternative</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
 
-      {/* Two-Column Split: Intelligent Agent Explanation & Remediation Runbook */}
+      {/* Primary Two-Column Layout: Plain-Language Reasoning + Actionable Checklist */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 6 Cols: Agent Reasoning & Guardrail Verification */}
-        <section className="lg:col-span-6 tm-card p-6 space-y-5">
-          <div className="border-b border-[#e8e6dc] pb-4">
-            <div className="flex items-center gap-2 text-xs text-[#5c5a54]">
-              <span className="inline-flex items-center gap-1 font-heading font-semibold text-[#d97757]">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                Intelligent Agent Reasoning
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono font-semibold text-[#141413]" title="Percentage of required upstream inputs received by the Agent (not a certainty score)">
-                Evidence completeness {evidenceCoverage}%
-              </span>
+        {/* Left 6 Cols: Plain-English Reasoning */}
+        <section className="lg:col-span-6 tm-card p-6 space-y-4">
+          <div className="border-b border-[#e8e6dc] pb-3">
+            <div className="inline-flex items-center gap-1.5 font-heading text-xs font-semibold text-[#d97757]">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              Why TraceMind Recommends This
             </div>
-            <h2 className="text-base font-bold text-[#141413] mt-1">
-              02. Plain-Language Report &amp; Safety Checks
-            </h2>
+            <h3 className="text-base font-bold text-[#141413] mt-1">
+              Plain-Language Investigation Summary
+            </h3>
             <p className="text-xs text-[#5c5a54] mt-0.5">
-              Deterministic summary built only from your log numbers — offers investigation leads, not confirmed root causes.
+              Built deterministically from the numbers and patterns found in your file.
             </p>
           </div>
 
-          <div className="space-y-4 text-sm text-[#141413] leading-relaxed">
+          <div className="space-y-3.5 text-sm leading-relaxed">
             <div className="p-4 rounded-xl bg-[#e8e6dc]/45 border border-[#e8e6dc]">
-              <h3 className="text-xs font-bold text-[#141413] mb-1">
-                What Stood Out (Investigation Leads)
-              </h3>
+              <h4 className="text-xs font-bold text-[#141413] mb-1">What Stood Out</h4>
               <p className="text-xs sm:text-sm text-[#3f3e39] leading-relaxed">
                 {agent.root_cause_analysis}
               </p>
             </div>
 
             <div className="p-4 rounded-xl bg-[#e8e6dc]/45 border border-[#e8e6dc]">
-              <h3 className="text-xs font-bold text-[#141413] mb-1">
-                Why PSO Selected {pso.selected_action.action_id} ({pso.selected_action.action_code})
-              </h3>
+              <h4 className="text-xs font-bold text-[#141413] mb-1">Why Check This First</h4>
               <p className="text-xs sm:text-sm text-[#3f3e39] leading-relaxed">
                 {agent.why_action_selected}
               </p>
             </div>
 
             <div>
-              <h3 className="text-xs font-bold text-[#141413] mb-1">
-                Operational Risk Assessment
-              </h3>
-              <p className="text-xs text-[#5c5a54]">{agent.risk_assessment}</p>
+              <h4 className="text-xs font-bold text-[#141413] mb-1">Risk &amp; Safety Note</h4>
+              <p className="text-xs text-[#5c5a54] leading-relaxed">{agent.risk_assessment}</p>
             </div>
           </div>
-
-          <div className="pt-4 border-t border-[#e8e6dc]">
-            <h3 className="text-xs font-bold text-[#141413] mb-3 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#788c5d]" aria-hidden="true" />
-              Safety Guardrail Verification Checks
-            </h3>
-            {agent.guardrails_checked.length === 0 ? (
-              <div className="text-xs text-[#5c5a54]">
-                No guardrail checks returned by backend for this run.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {agent.guardrails_checked.map((g) => (
-                  <div
-                    key={g.rule}
-                    className="p-3.5 bg-[#faf9f5] border border-[#e8e6dc] rounded-xl text-xs flex items-start justify-between gap-4"
-                  >
-                    <div>
-                      <div className="font-heading font-bold text-[#141413]">{g.rule}</div>
-                      <div className="text-[#5c5a54] mt-0.5">{g.detail}</div>
-                    </div>
-                    <span
-                      className={`font-mono font-bold shrink-0 ${
-                        g.passed ? 'text-[#4f5f3a]' : 'text-[#a54e31]'
-                      }`}
-                    >
-                      {g.passed ? 'PASSED' : 'BLOCKED'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {agent.decision_trace && (
-            <details className="pt-4 border-t border-[#e8e6dc]">
-              <summary className="cursor-pointer font-heading text-xs font-bold text-[#141413]">
-                Decision trace: {agent.decision_trace.beliefs.length} beliefs · {agent.decision_trace.goals.length} goals · {agent.decision_trace.candidate_plans.length} candidate plans
-              </summary>
-              <div className="mt-3 space-y-3 text-xs text-[#3f3e39]">
-                <p>{agent.decision_trace.selected_intention.selection_reason}</p>
-                {agent.decision_trace.missing_evidence.length > 0 && (
-                  <div className="rounded-lg border border-[#d97757]/40 bg-[#d97757]/10 p-3">
-                    <div className="font-heading font-semibold text-[#141413]">Missing evidence</div>
-                    <ul className="mt-1 list-disc pl-4 text-[#7f3921]">
-                      {agent.decision_trace.missing_evidence.map((item) => <li key={item}>{item}</li>)}
-                    </ul>
-                  </div>
-                )}
-                <div className="rounded-lg bg-[#e8e6dc]/50 border border-[#e8e6dc] p-3">
-                  <div className="font-heading font-semibold text-[#141413]">Beliefs</div>
-                  <ul className="mt-1 space-y-1">
-                    {agent.decision_trace.beliefs.map((belief) => (
-                      <li key={belief.belief_id}><span className="font-mono text-[#3a648f]">[{belief.status}]</span> {belief.statement}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </details>
-          )}
         </section>
 
-        {/* Right 6 Cols: Step-by-Step Execution Runbook */}
+        {/* Right 6 Cols: Step-by-Step Verification Checklist */}
         <section className="lg:col-span-6 tm-card p-6 space-y-5">
           <div className="border-b border-[#e8e6dc] pb-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs text-[#5c5a54] font-mono">
-                  Target Services:{' '}
-                  {agent.affected_services.length > 0
-                    ? agent.affected_services.join(', ')
-                    : 'None specified'}
+                <div className="text-xs text-[#5c5a54]">
+                  Affected areas:{' '}
+                  <strong className="font-mono text-[#141413]">
+                    {agent.affected_services.length > 0
+                      ? agent.affected_services.join(', ')
+                      : 'General log stream'}
+                  </strong>
                 </div>
-                <h2 className="text-base font-bold text-[#141413] mt-1 flex items-center gap-1.5">
+                <h3 className="text-base font-bold text-[#141413] mt-1 flex items-center gap-1.5">
                   <ClipboardCheck className="w-4 h-4 text-[#6a9bcc]" aria-hidden="true" />
-                  03. Recommended Remediation Execution Runbook
-                </h2>
+                  Step-by-Step Inspection Checklist
+                </h3>
               </div>
               <span className="text-xs font-mono font-bold text-[#141413]">
-                {verifiedCount}/{totalSteps} Verified ({progressPct}%)
+                {verifiedCount}/{totalSteps} Done ({progressPct}%)
               </span>
             </div>
 
@@ -444,7 +229,7 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
 
           {agent.execution_steps.length === 0 ? (
             <div className="text-xs text-[#5c5a54] py-6 text-center">
-              No execution steps returned by backend for this run.
+              No immediate inspection steps are needed for this run.
             </div>
           ) : (
             <div className="space-y-3">
@@ -472,7 +257,7 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
                             Step {step.step_number}: {step.command_or_action}
                           </div>
                           <div className="text-xs text-[#5c5a54] mt-1">
-                            Verification: {step.verification_check}
+                            What to confirm: {step.verification_check}
                           </div>
                         </div>
                       </label>
@@ -487,6 +272,215 @@ export const PsoAgentView: React.FC<PsoAgentViewProps> = ({
           )}
         </section>
       </div>
+
+      {/* Progressive Disclosure 1: Binary PSO Candidate Action Matrix */}
+      <details className="tm-card overflow-hidden">
+        <summary className="p-5 cursor-pointer flex flex-wrap items-center justify-between gap-3 hover:bg-[#e8e6dc]/30 transition-colors">
+          <div className="flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-[#6a9bcc]" aria-hidden="true" />
+            <span className="font-heading text-sm font-bold text-[#141413]">
+              How Optimization Ranked All {pso.candidate_actions.length} Candidate Checks (Binary PSO)
+            </span>
+          </div>
+          <span className="text-xs font-mono text-[#5c5a54]">
+            Best fitness: {pso.best_fitness_score.toFixed(2)} · {pso.swarm_size} particles · $
+            {pso.optimized_cost_usd} / ${pso.baseline_cost_usd} (-{pso.estimated_savings_pct}%)
+          </span>
+        </summary>
+
+        <div className="border-t border-[#e8e6dc]">
+          <div className="px-5 py-3 bg-[#e8e6dc]/30 text-xs text-[#5c5a54] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Weights: usefulness {Math.round(pso.optimal_weights.mitigation_weight * 100)}% ·
+              low risk {Math.round(pso.optimal_weights.sla_safety_weight * 100)}% · low cost{' '}
+              {Math.round(pso.optimal_weights.cost_weight * 100)}% · speed{' '}
+              {Math.round(pso.optimal_weights.speed_weight * 100)}%
+            </span>
+            <span className="font-mono text-[#4f5f3a]">
+              Converged:{' '}
+              {pso.converged_at_iteration != null && pso.converged_at_iteration > 0
+                ? `iteration #${pso.converged_at_iteration}`
+                : 'initial swarm'}
+            </span>
+          </div>
+
+          {pso.candidate_actions.length === 0 ? (
+            <div className="p-6 text-center text-xs text-[#5c5a54]">
+              No candidate checks returned for this run.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#e8e6dc] bg-[#e8e6dc]/55 text-xs font-semibold text-[#5c5a54]">
+                    <th className="py-3 px-4">Rank / ID</th>
+                    <th className="py-3 px-4">Candidate Check</th>
+                    <th className="py-3 px-4">Target</th>
+                    <th className="py-3 px-4 text-right">Usefulness</th>
+                    <th className="py-3 px-4 text-right">Effort Cost</th>
+                    <th className="py-3 px-4 text-right">Risk Score</th>
+                    <th className="py-3 px-4 text-right">Match Score</th>
+                    <th className="py-3 px-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e8e6dc] text-xs">
+                  {pso.candidate_actions.map((act, idx) => (
+                    <tr
+                      key={act.action_id}
+                      className={act.is_selected ? 'bg-[#6a9bcc]/15 font-medium' : 'hover:bg-[#e8e6dc]/35'}
+                    >
+                      <td className="py-3 px-4 font-mono text-[#141413] whitespace-nowrap">
+                        #{idx + 1} · <span className="font-semibold">{act.action_id}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-heading font-bold text-[#141413]">{act.title}</div>
+                        <div className="text-[#5c5a54] font-mono text-[11px]">{act.action_code}</div>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#5c5a54] whitespace-nowrap">
+                        {act.target_subsystem}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#4f5f3a] font-bold">
+                        {act.mitigation_efficacy_pct}%
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#141413]">
+                        ${act.estimated_cost_usd}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums">
+                        {act.sla_risk_score}/100
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[#141413]">
+                        {act.composite_fitness.toFixed(2)}
+                      </td>
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {act.is_selected ? (
+                          <span className="font-heading text-[#3a648f] font-bold">Selected</span>
+                        ) : (
+                          <span className="font-heading text-[#5c5a54]">Alternative</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </details>
+
+      {/* Progressive Disclosure 2: Full BDI Decision Trace & Safety Guardrails */}
+      <details className="tm-card p-5">
+        <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-3">
+          <span className="font-heading text-sm font-bold text-[#141413] inline-flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#788c5d]" aria-hidden="true" />
+            Full Agent Decision Trace &amp; Safety Guardrails (BDI Audit)
+          </span>
+          <span className="text-xs font-mono text-[#5c5a54]">
+            {agent.guardrails_checked.length} guardrails
+            {agent.decision_trace
+              ? ` · ${agent.decision_trace.beliefs.length} beliefs · ${agent.decision_trace.goals.length} goals · ${agent.decision_trace.candidate_plans.length} plans`
+              : ''}
+          </span>
+        </summary>
+
+        <div className="mt-4 pt-4 border-t border-[#e8e6dc] space-y-4 text-xs">
+          {/* Safety Guardrails */}
+          <div>
+            <h4 className="font-heading font-bold text-[#141413] mb-2">Safety Guardrail Checks</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {agent.guardrails_checked.map((g) => (
+                <div
+                  key={g.rule}
+                  className="p-3 bg-[#faf9f5] border border-[#e8e6dc] rounded-xl flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-heading font-bold text-[#141413]">{g.rule}</div>
+                    <div className="text-[#5c5a54] mt-0.5">{g.detail}</div>
+                  </div>
+                  <span
+                    className={`font-mono font-bold shrink-0 ${
+                      g.passed ? 'text-[#4f5f3a]' : 'text-[#a54e31]'
+                    }`}
+                  >
+                    {g.passed ? 'PASSED' : 'BLOCKED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Decision Trace */}
+          {agent.decision_trace && (
+            <div className="space-y-3">
+              <div className="p-3 rounded-lg bg-[#e8e6dc]/45 border border-[#e8e6dc]">
+                <div className="font-heading font-semibold text-[#141413]">Selected Intention</div>
+                <p className="mt-1 text-[#3f3e39]">
+                  {agent.decision_trace.selected_intention.selection_reason}
+                </p>
+              </div>
+
+              {agent.decision_trace.missing_evidence.length > 0 && (
+                <div className="rounded-lg border border-[#d97757]/40 bg-[#d97757]/10 p-3">
+                  <div className="font-heading font-semibold text-[#141413]">Missing Evidence</div>
+                  <ul className="mt-1 list-disc pl-4 text-[#7f3921]">
+                    {agent.decision_trace.missing_evidence.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="rounded-lg bg-[#e8e6dc]/45 border border-[#e8e6dc] p-3">
+                <div className="font-heading font-semibold text-[#141413]">
+                  Beliefs ({agent.decision_trace.beliefs.length})
+                </div>
+                <ul className="mt-1.5 space-y-1 text-[#3f3e39]">
+                  {agent.decision_trace.beliefs.map((belief) => (
+                    <li key={belief.belief_id}>
+                      <span className="font-mono text-[#3a648f]">[{belief.status}]</span>{' '}
+                      {belief.statement}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+        </div>
+      </details>
+
+      {/* Progressive Disclosure 3: Visual Model Evidence Charts (Lazy-loaded on open) */}
+      <details
+        className="tm-card p-5"
+        onToggle={(e) => {
+          if ((e.currentTarget as HTMLDetailsElement).open) {
+            setShowVisualCharts(true);
+          }
+        }}
+      >
+        <summary className="cursor-pointer flex flex-wrap items-center justify-between gap-3">
+          <span className="font-heading text-sm font-bold text-[#141413] inline-flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-[#d97757]" aria-hidden="true" />
+            Visual Model Evidence Charts (Score Distribution, Signal Shifts &amp; PSO Convergence)
+          </span>
+          <span className="text-xs text-[#5c5a54]">
+            {showVisualCharts ? 'Click to collapse charts' : 'Expand to inspect charts'}
+          </span>
+        </summary>
+        {showVisualCharts && (
+          <div className="mt-4 pt-4 border-t border-[#e8e6dc]">
+            <Suspense
+              fallback={
+                <div
+                  className="min-h-[260px] animate-pulse rounded-2xl bg-[#e8e6dc]"
+                  aria-busy="true"
+                  aria-label="Loading visual charts"
+                />
+              }
+            >
+              <ModelEvidenceCharts run={run} />
+            </Suspense>
+          </div>
+        )}
+      </details>
     </motion.div>
   );
 };

@@ -18,6 +18,7 @@ import {
 import {
   exportEventsToCsv,
   filterAndSortEvents,
+  humanizeMetricName,
 } from '../utils/analysisEngine';
 import { NavTabId } from './Header';
 
@@ -100,12 +101,12 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#e8e6dc] pb-5">
         <div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#5c5a54] mb-1.5">
-            <span className="font-heading font-semibold text-[#3a648f]">Isolation Forest Event Explorer</span>
+            <span className="font-heading font-semibold text-[#3a648f]">Flagged Events Explorer</span>
             <span aria-hidden="true">·</span>
             {run ? (
               <>
                 <span className="font-mono">
-                  Threshold{' '}
+                  Minimum Alert Score{' '}
                   <strong className="text-[#141413]">
                     {run.isolation_forest.threshold_score != null ? `≥ ${run.isolation_forest.threshold_score}` : 'N/A'}
                   </strong>
@@ -113,18 +114,18 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
                 <span aria-hidden="true">·</span>
                 <span>
                   Showing <strong className="font-mono text-[#141413]">{filteredEvents.length}</strong> of{' '}
-                  <strong className="font-mono text-[#141413]">{run.events.length}</strong> records
+                  <strong className="font-mono text-[#141413]">{run.events.length}</strong> rows
                 </span>
               </>
             ) : (
-              <span>No active backend run selected</span>
+              <span>No active run selected</span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-[#141413]">
-            Log Events Explorer
-          </h1>
+          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#141413]">
+            Review Log Rows
+          </h2>
           <p className="text-xs text-[#5c5a54] mt-1">
-            Filter unusual rows, search by service or message, and click any row to see which metric made it stand out.
+            Filter unusual rows, search by source or message, and click any row to see why it stood out.
           </p>
         </div>
 
@@ -287,11 +288,11 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
               }
               className="tm-input px-2.5 py-1.5 text-xs text-[#141413] cursor-pointer disabled:bg-[#e8e6dc] disabled:text-[#5c5a54]"
             >
-              <option value="anomaly_score">IForest Anomaly Score</option>
-              <option value="latency_ms">Latency (ms)</option>
+              <option value="anomaly_score">Unusual Score</option>
+              <option value="latency_ms">Response Time (ms)</option>
               <option value="error_rate">Error Rate</option>
               <option value="cpu_pct">CPU Usage (%)</option>
-              <option value="timestamp">Timestamp</option>
+              <option value="timestamp">Time</option>
             </select>
             <button
               type="button"
@@ -358,12 +359,16 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
             {filteredEvents.length === 0 ? (
               <div className="p-12 text-center">
                 <div className="font-heading text-sm font-bold text-[#141413]">
-                  {run.events.length === 0
+                  {run.events.length === 0 && run.isolation_forest.total_events > 0
+                    ? 'Loading event rows...'
+                    : run.events.length === 0
                     ? 'Backend Returned 0 Event Records for This Run'
                     : 'No Event Records Match Current Filters'}
                 </div>
                 <p className="text-xs text-[#5c5a54] mt-1">
-                  {run.events.length === 0
+                  {run.events.length === 0 && run.isolation_forest.total_events > 0
+                    ? 'Fetching detailed event records for this analysis run...'
+                    : run.events.length === 0
                     ? 'The backend response did not include row-level telemetry records in run.events.'
                     : 'Try clearing your search query or switching from Anomalies Only to All Events.'}
                 </p>
@@ -396,14 +401,14 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
                   <thead>
                     <tr className="border-b border-[#e8e6dc] bg-[#e8e6dc]/55 text-xs font-semibold text-[#5c5a54]">
                       <th className="py-3 px-3.5">Event ID</th>
-                      <th className="py-3 px-3.5">Service &amp; Type</th>
-                      <th className="py-3 px-3.5">Source IP</th>
-                      <th className="py-3 px-3.5 text-right">Latency</th>
-                      <th className="py-3 px-3.5 text-right">Err Rate</th>
+                      <th className="py-3 px-3.5">Source &amp; Type</th>
+                      <th className="py-3 px-3.5">IP Address</th>
+                      <th className="py-3 px-3.5 text-right">Response Time</th>
+                      <th className="py-3 px-3.5 text-right">Error Rate</th>
                       <th className="py-3 px-3.5 text-right">CPU</th>
-                      <th className="py-3 px-3.5 text-right">IForest Score</th>
-                      <th className="py-3 px-3.5">Classification</th>
-                      <th className="py-3 px-3.5">ML Severity</th>
+                      <th className="py-3 px-3.5 text-right">Unusual Score</th>
+                      <th className="py-3 px-3.5">Status</th>
+                      <th className="py-3 px-3.5">Priority</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#e8e6dc] text-xs">
@@ -560,14 +565,18 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
 
                 {activeEvent.message && <div className="rounded-xl border border-[#141413] bg-[#141413] p-3 text-xs"><div className="mb-1 font-heading font-semibold text-[#b0aea5]">Raw log message</div><pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-[#faf9f5]">{activeEvent.message}</pre></div>}
 
-                {/* Random Forest Severity Classifier Metric */}
+                {/* Plain-English Priority & Reason */}
                 {activeEvent.ml_severity && (
                   <div className="rounded-xl border border-[#6a9bcc]/40 bg-[#6a9bcc]/10 p-3.5 text-xs space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-heading font-semibold text-[#141413]">ML Severity Classifier</span>
-                      <span className="font-mono text-[10px] text-[#3a648f] font-medium">RandomForest</span>
+                      <span className="font-heading font-semibold text-[#141413]">Event Priority</span>
+                      {activeEvent.ml_severity_confidence != null && (
+                        <span className="font-mono text-[11px] text-[#3a648f] font-medium">
+                          {(activeEvent.ml_severity_confidence * 100).toFixed(0)}% model certainty
+                        </span>
+                      )}
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-heading text-xs font-bold border ${
                           activeEvent.ml_severity === 'critical'
@@ -579,11 +588,13 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
                       >
                         {activeEvent.ml_severity.toUpperCase()}
                       </span>
-                      {activeEvent.ml_severity_confidence != null && (
-                        <span className="font-mono text-xs font-semibold text-[#141413]">
-                          {(activeEvent.ml_severity_confidence * 100).toFixed(1)}% confidence
-                        </span>
-                      )}
+                      <span className="text-[11px] text-[#5c5a54]">
+                        {activeEvent.ml_severity === 'critical'
+                          ? 'Needs immediate review'
+                          : activeEvent.ml_severity === 'medium'
+                          ? 'Worth monitoring'
+                          : 'Expected behavior'}
+                      </span>
                     </div>
                     {activeEvent.ml_severity_explanation && (
                       <p className="text-[11px] leading-relaxed text-[#5c5a54] border-t border-[#6a9bcc]/25 pt-2">
@@ -593,100 +604,98 @@ export const AnomaliesTableView: React.FC<AnomaliesTableViewProps> = ({
                   </div>
                 )}
 
-                {/* Isolation Forest Metrics */}
-                <div className="grid grid-cols-2 gap-3 bg-[#e8e6dc]/55 border border-[#e8e6dc] rounded-xl p-3.5 text-xs">
-                  <div>
-                    <div className="font-heading text-[#5c5a54] font-medium">Unusualness Score</div>
-                    <div
-                      className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
-                        activeEvent.is_anomaly ? 'text-[#a54e31]' : 'text-[#141413]'
+                {/* Plain-English Summary of What Looked Unusual */}
+                <div className="bg-[#e8e6dc]/55 border border-[#e8e6dc] rounded-xl p-3.5 text-xs space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-heading text-[#141413] font-semibold">What Looked Unusual</span>
+                    <span
+                      className={`font-mono font-bold tabular-nums ${
+                        activeEvent.is_anomaly ? 'text-[#a54e31]' : 'text-[#4f5f3a]'
                       }`}
                     >
-                      {activeEvent.anomaly_score.toFixed(4)}
-                    </div>
-                    <div className="text-[11px] text-[#5c5a54] mt-0.5">
-                      0 = normal · 1 = most unusual ({run.isolation_forest.threshold_score != null
-                        ? `cutoff ≥ ${run.isolation_forest.threshold_score}`
-                        : 'no anomalies'})
-                    </div>
+                      Score {activeEvent.anomaly_score.toFixed(2)} / 1.00
+                    </span>
                   </div>
-                  <div>
-                    <div className="font-heading text-[#5c5a54] font-medium">Isolation Depth</div>
-                    <div className="text-lg font-bold font-mono tabular-nums text-[#141413] mt-0.5">
-                      {activeEvent.isolation_depth}
-                    </div>
-                    <div className="text-[11px] text-[#5c5a54] mt-0.5">
-                      Lower = isolated faster · Top driver: <span className="font-mono">{activeEvent.primary_driver}</span>
-                    </div>
-                  </div>
+                  <p className="text-[#5c5a54] leading-relaxed">
+                    Main clue:{' '}
+                    <strong className="text-[#141413]">
+                      {humanizeMetricName(activeEvent.primary_driver)}
+                    </strong>
+                    {activeEvent.is_anomaly
+                      ? ' differed noticeably from typical rows in this file.'
+                      : ' stayed within the normal range for this file.'}
+                  </p>
                 </div>
 
-                {/* Feature Z-Score Breakdown */}
-                <div>
-                  <div className="flex items-center justify-between mb-2.5">
-                    <h3 className="text-xs font-bold text-[#141413] inline-flex items-center gap-1.5">
-                      <SlidersHorizontal className="w-3.5 h-3.5 text-[#5c5a54]" aria-hidden="true" />
-                      Feature Subspace Z-Score Deviations
-                    </h3>
-                  </div>
-                  {activeEvent.feature_contributions && activeEvent.feature_contributions.length > 0 ? (
-                    <div className="space-y-3">
-                      {activeEvent.feature_contributions.map((fc) => {
-                        const barPct = Math.min(100, (fc.z_score / 4.0) * 100);
-                        return (
-                          <div key={fc.feature} className="space-y-1 text-xs">
-                            <div className="flex items-center justify-between font-mono">
-                              <span className="text-[#141413] font-semibold">{fc.feature}</span>
-                              <span className="text-[#5c5a54] tabular-nums">
-                                val={fc.value} ·{' '}
-                                <strong
-                                  className={
+                {/* Progressive Disclosure: Technical Signal Details (Isolation Depth & Z-Scores) */}
+                <details className="rounded-xl border border-[#e8e6dc] bg-[#faf9f5] p-3.5 text-xs">
+                  <summary className="cursor-pointer font-heading font-bold text-[#141413] inline-flex items-center gap-1.5">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#5c5a54]" aria-hidden="true" />
+                    Technical Signal Details (Isolation Depth &amp; Z-Scores)
+                  </summary>
+
+                  <div className="mt-3 pt-3 border-t border-[#e8e6dc] space-y-3">
+                    <div className="grid grid-cols-2 gap-2 text-[11px] font-mono bg-[#e8e6dc]/45 p-2.5 rounded-lg">
+                      <div>
+                        <span className="text-[#5c5a54] block">IForest Score</span>
+                        <strong className="text-[#141413]">{activeEvent.anomaly_score.toFixed(4)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[#5c5a54] block">Isolation Depth</span>
+                        <strong className="text-[#141413]">{activeEvent.isolation_depth}</strong>
+                      </div>
+                    </div>
+
+                    {activeEvent.feature_contributions && activeEvent.feature_contributions.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {activeEvent.feature_contributions.map((fc) => {
+                          const barPct = Math.min(100, (fc.z_score / 4.0) * 100);
+                          return (
+                            <div key={fc.feature} className="space-y-1 text-xs">
+                              <div className="flex items-center justify-between font-mono text-[11px]">
+                                <span className="text-[#141413] font-semibold">
+                                  {humanizeMetricName(fc.feature)}
+                                </span>
+                                <span className="text-[#5c5a54] tabular-nums">
+                                  {fc.value} ·{' '}
+                                  <strong
+                                    className={
+                                      fc.z_score >= 2.0
+                                        ? 'text-[#a54e31]'
+                                        : fc.z_score >= 1.2
+                                        ? 'text-[#d97757]'
+                                        : 'text-[#3a648f]'
+                                    }
+                                  >
+                                    z={fc.z_score}σ
+                                  </strong>
+                                </span>
+                              </div>
+                              <div className="h-1.5 bg-[#e8e6dc] rounded-full overflow-hidden">
+                                <motion.div
+                                  initial={{ width: 0 }}
+                                  animate={{ width: `${barPct}%` }}
+                                  transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                                  className={`h-full rounded-full ${
                                     fc.z_score >= 2.0
-                                      ? 'text-[#a54e31]'
+                                      ? 'bg-[#d97757]'
                                       : fc.z_score >= 1.2
-                                      ? 'text-[#d97757]'
-                                      : 'text-[#3a648f]'
-                                  }
-                                >
-                                  z={fc.z_score}σ
-                                </strong>
-                              </span>
+                                      ? 'bg-[#6a9bcc]'
+                                      : 'bg-[#788c5d]'
+                                  }`}
+                                />
+                              </div>
                             </div>
-                            <div className="h-2 bg-[#e8e6dc] rounded-full overflow-hidden">
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${barPct}%` }}
-                                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                                className={`h-full rounded-full ${
-                                  fc.z_score >= 2.0
-                                    ? 'bg-[#d97757]'
-                                    : fc.z_score >= 1.2
-                                    ? 'bg-[#6a9bcc]'
-                                    : 'bg-[#788c5d]'
-                                }`}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="text-xs text-[#5c5a54] py-3">
-                      No per-feature Z-score breakdown returned by backend for this event.
-                    </div>
-                  )}
-                </div>
-
-                {activeEvent.message && (
-                  <div className="pt-3 border-t border-[#e8e6dc]">
-                    <div className="font-heading text-xs font-bold text-[#141413] mb-1.5">
-                      Log Message / Context
-                    </div>
-                    <p className="text-xs font-mono text-[#141413] bg-[#e8e6dc]/55 p-3 rounded-lg border border-[#e8e6dc] leading-relaxed">
-                      {activeEvent.message}
-                    </p>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[#5c5a54] py-2">
+                        No per-feature Z-score breakdown returned for this event.
+                      </div>
+                    )}
                   </div>
-                )}
+                </details>
               </>
             ) : (
               <div className="text-xs text-[#5c5a54] py-8 text-center">

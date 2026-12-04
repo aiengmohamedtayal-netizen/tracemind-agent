@@ -41,7 +41,15 @@ export function AuthGate({
     <main className="min-h-screen grid place-items-center bg-[#faf9f5] text-[#141413] p-5">
       <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-white border border-[#e8e6dc] p-8 shadow-[0_18px_48px_-12px_rgba(20,20,19,0.12)] space-y-5">
         <div>
-          <p className="text-xs text-[#d97757] font-heading font-semibold tracking-wider uppercase">TraceMind Incident Intelligence</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-[#d97757] font-heading font-semibold tracking-wider uppercase">TraceMind Incident Intelligence</p>
+            <a
+              href="/"
+              className="text-xs font-heading font-medium text-[#5c5a54] hover:text-[#141413] underline underline-offset-2 transition-colors whitespace-nowrap"
+            >
+              ← Home
+            </a>
+          </div>
           <h1 className="text-2xl font-bold mt-2 text-[#141413]">{mode === 'login' ? 'Sign in to TraceMind' : 'Create your account'}</h1>
           <p className="text-[#5c5a54] text-sm mt-2">Your analysis history and telemetry data are private to your account.</p>
         </div>

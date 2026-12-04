@@ -23,7 +23,7 @@ def build_recommendation_payload(
         driver = _dominant_driver(anomalies)
         return {
             "agent_version": "2.0.0-deterministic-state-machine",
-            "summary_headline": f"{len(anomalies)} statistically unusual event(s) identified; investigate {selected_plan.action_title.lower()}.",
+            "summary_headline": f"{len(anomalies)} statistically unusual event(s) identified; recommended check: {selected_plan.action_title.lower()}.",
             "root_cause_analysis": (
                 f"Observed: {len(anomalies)} evaluated record(s) were classified as statistically unusual. "
                 f"The most frequent recorded deviation driver is {driver}. "

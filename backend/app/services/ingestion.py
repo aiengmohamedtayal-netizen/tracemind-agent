@@ -9,13 +9,15 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.exceptions import ValidationError
+from app.services.log_signals import ERROR_RE, EXCEPTION_RE, LEVEL_RE, SEVERITY_RANK, WARNING_RE
 
 REQUIRED_COLUMNS = {
     "event_id", "timestamp", "service", "latency_ms", "error_rate", "cpu_pct",
     "memory_mb", "payload_bytes", "status_code",
 }
+_TELEMETRY_ONLY_COLUMNS = {"latency_ms", "error_rate", "cpu_pct", "memory_mb", "payload_bytes"}
+_GENERIC_TEXT_COLUMNS = {"message", "content", "log", "text", "raw", "description", "event_template", "eventtemplate"}
 OPTIONAL_COLUMNS = {"event_type", "source_ip", "message"}
-_LEVEL_RE = re.compile(r"\b(CRITICAL|FATAL|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\b", re.I)
 _IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 _SPARK_RE = re.compile(
     r"^(?P<date>\d{2}/\d{2}/\d{2})\s+(?P<time>\d{2}:\d{2}:\d{2})\s+"
@@ -28,7 +30,6 @@ _GENERIC_FEATURES = (
     "uppercase_ratio", "severity_rank", "error_term", "warning_term",
     "exception_term", "component_frequency", "template_frequency", "rare_token_ratio",
 )
-_SEVERITY_RANK = {"TRACE": 0, "DEBUG": 1, "INFO": 2, "WARN": 3, "WARNING": 3, "ERROR": 4, "ERR": 4, "FATAL": 5, "CRITICAL": 5}
 
 
 def parse_event_content(content: str, file_format: str) -> list[dict[str, Any]]:
@@ -82,6 +83,12 @@ def _parse_csv(content: str) -> list[dict[str, Any]]:
                 "CSV header does not contain any recognized telemetry or log columns. "
                 "Provide the required telemetry columns or standard log columns (e.g., timestamp, level, service, message), "
                 "or upload plain text logs as .log or .txt."
+            )
+        telemetry_hits = headers.intersection(_TELEMETRY_ONLY_COLUMNS)
+        if len(telemetry_hits) >= 3 and not headers.intersection(_GENERIC_TEXT_COLUMNS) and not REQUIRED_COLUMNS.issubset(headers):
+            missing = sorted(REQUIRED_COLUMNS - headers)
+            raise ValidationError(
+                f"CSV appears to be structured telemetry but is missing required columns: {', '.join(missing)}."
             )
         return [
             {str(key).strip().lstrip("\ufeff").lower(): value for key, value in row.items() if key is not None}
@@ -153,7 +160,7 @@ def _parse_text_line(line: str) -> dict[str, Any]:
         if iso:
             timestamp = _try_timestamp(iso.group("timestamp"))
             remainder = iso.group("rest")
-        level = _LEVEL_RE.search(remainder)
+        level = LEVEL_RE.search(remainder)
         if level:
             severity = level.group(1).upper()
             after_level = remainder[level.end():].strip(" :-[]")
@@ -200,7 +207,7 @@ def _build_generic_events(records: list[dict[str, Any]]) -> list[dict[str, Any]]
         level_value = _first_value(record, ("level", "log.level", "severity", "log_level", "loglevel", "priority"))
         level = str(level_value).strip().upper() if level_value not in (None, "") else None
         if not level:
-            match = _LEVEL_RE.search(message)
+            match = LEVEL_RE.search(message)
             level = match.group(1).upper() if match else None
         service_value = _first_value(record, ("service", "service.name", "component", "logger", "log.logger", "host", "host.name", "source", "application", "module"))
         service = str(service_value).strip() if service_value not in (None, "") else "unclassified"
@@ -254,10 +261,10 @@ def _add_generic_features(events: list[dict[str, Any]]) -> None:
             "digit_count": sum(char.isdigit() for char in message),
             "punctuation_count": sum(not char.isalnum() and not char.isspace() for char in message),
             "uppercase_ratio": sum(char.isupper() for char in message) / max(1, sum(char.isalpha() for char in message)),
-            "severity_rank": float(_SEVERITY_RANK[severity]) if severity in _SEVERITY_RANK else None,
-            "error_term": float(bool(re.search(r"\b(error|failed|failure|fatal|critical)\b", message, re.I))),
-            "warning_term": float(bool(re.search(r"\b(warn|warning|retry|degraded)\b", message, re.I))),
-            "exception_term": float(bool(re.search(r"\b(exception|traceback|stacktrace|caused by)\b", message, re.I))),
+            "severity_rank": float(SEVERITY_RANK[severity]) if severity in SEVERITY_RANK else None,
+            "error_term": float(bool(ERROR_RE.search(message))),
+            "warning_term": float(bool(WARNING_RE.search(message))),
+            "exception_term": float(bool(EXCEPTION_RE.search(message))),
             "component_frequency": service_counts[event["service"]] / len(events),
             "template_frequency": template_counts[template] / len(events),
             "rare_token_ratio": sum(1 / token_document_frequency[token] for token in tokens) / max(1, len(tokens)),
@@ -359,7 +366,7 @@ def _validate_records(raw_records: list[dict[str, Any]]) -> tuple[list[dict[str,
                 "cpu_pct": _number(raw["cpu_pct"], "cpu_pct", minimum=0, maximum=100),
                 "memory_mb": _number(raw["memory_mb"], "memory_mb", minimum=0),
                 "payload_bytes": _number(raw["payload_bytes"], "payload_bytes", minimum=0),
-                "status_code": int(_number(raw["status_code"], "status_code", minimum=100, maximum=599)),
+                "status_code": _integer(raw["status_code"], "status_code", minimum=100, maximum=599),
                 **({"message": str(raw["message"])} if raw.get("message") not in (None, "") else {}),
             })
         except (TypeError, ValueError) as exc:
@@ -385,6 +392,13 @@ def _number(value: Any, field: str, minimum: float, maximum: float | None = None
         range_text = f"between {minimum} and {maximum}" if maximum is not None else f">= {minimum}"
         raise ValueError(f"{field} must be {range_text}")
     return result
+
+
+def _integer(value: Any, field: str, minimum: int, maximum: int) -> int:
+    number = _number(value, field, minimum=minimum, maximum=maximum)
+    if not number.is_integer():
+        raise ValueError(f"{field} must be an integer")
+    return int(number)
 
 
 def _normalize_timestamp(value: Any) -> str:

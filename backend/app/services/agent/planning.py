@@ -18,6 +18,11 @@ _ACTION_OBJECTIVES = {
     "ACT-RESOURCE": "Compare resource telemetry against nominal records without modifying monitored systems.",
     "ACT-ERROR": "Examine observed error and HTTP-status patterns without modifying monitored systems.",
     "ACT-LATENCY": "Inspect the observed latency distribution without modifying monitored systems.",
+    "ACT-LOG-SOURCE": "Inspect unusual log records grouped by their source component without modifying monitored systems.",
+    "ACT-LOG-TIMELINE": "Review correlated log time windows around unusual records without modifying monitored systems.",
+    "ACT-LOG-TEMPLATE": "Compare repeated and unusual message templates without modifying monitored systems.",
+    "ACT-LOG-SEVERITY": "Examine explicit error, warning, and exception patterns in log text without modifying monitored systems.",
+    "ACT-LOG-RARE": "Review log messages containing uncommon tokens in this dataset without modifying monitored systems.",
 }
 
 

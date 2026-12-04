@@ -31,6 +31,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import train_test_split
 
+from app.services.log_signals import ERROR_RE, EXCEPTION_RE, LEVEL_RE, SEVERITY_RANK, WARNING_RE
 from app.services.severity_labeling import CLASSES, LABEL_RULES_VERSION, label_event, label_rules_doc
 
 MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
@@ -77,22 +78,6 @@ _DEFAULT_MEDIANS = {
     "component_frequency": 0.2,
 }
 
-_ERROR_RE = re.compile(r"\b(error|failed|failure|fatal|critical)\b", re.I)
-_WARNING_RE = re.compile(r"\b(warn|warning|retry|degraded)\b", re.I)
-_EXCEPTION_RE = re.compile(r"\b(exception|traceback|stacktrace|caused by)\b", re.I)
-_LEVEL_RE = re.compile(r"\b(CRITICAL|FATAL|ERROR|ERR|WARN|WARNING|INFO|DEBUG|TRACE)\b", re.I)
-_LEVEL_RANK = {
-    "TRACE": 0,
-    "DEBUG": 1,
-    "INFO": 2,
-    "WARN": 3,
-    "WARNING": 3,
-    "ERROR": 4,
-    "ERR": 4,
-    "FATAL": 5,
-    "CRITICAL": 5,
-}
-
 _cache_lock = threading.Lock()
 _cached_bundle: dict | None = None
 
@@ -131,8 +116,8 @@ def extract_features(
 
     if log_features.get("severity_rank") is not None:
         severity_rank = float(log_features["severity_rank"])
-    elif message and (match := _LEVEL_RE.search(message)):
-        severity_rank = float(_LEVEL_RANK[match.group(1).upper()])
+    elif message and (match := LEVEL_RE.search(message)):
+        severity_rank = float(SEVERITY_RANK[match.group(1).upper()])
     elif isinstance(status_code, (int, float)):
         severity_rank = 5.0 if status_code >= 500 else 4.0 if status_code >= 400 else 2.0
     else:
@@ -164,9 +149,9 @@ def extract_features(
         1.0 if status_value >= 400 else 0.0,
         1.0 if status_value >= 500 else 0.0,
         severity_rank,
-        _term(_ERROR_RE, "error_term", status_fallback=status_value >= 500),
-        _term(_WARNING_RE, "warning_term", status_fallback=400 <= status_value < 500),
-        _term(_EXCEPTION_RE, "exception_term", status_fallback=False),
+        _term(ERROR_RE, "error_term", status_fallback=status_value >= 500),
+        _term(WARNING_RE, "warning_term", status_fallback=400 <= status_value < 500),
+        _term(EXCEPTION_RE, "exception_term", status_fallback=False),
         component_frequency,
     ]
 

@@ -29,7 +29,7 @@ async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
     check_database_connection()
     logger.info("Database connection verified and schema ready.")
-    logger.info("Models available: IsolationForest, PSO, IntelligentAgent.")
+    logger.info("Models available: IsolationForest, PSO, IntelligentAgent, SeverityClassifier.")
     yield
 
 

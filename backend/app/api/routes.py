@@ -31,6 +31,14 @@ def _auth_rate_limit() -> str:
     return get_settings().auth_rate_limit
 
 
+def _refresh_rate_limit() -> str:
+    return get_settings().refresh_rate_limit
+
+
+def _analyze_rate_limit() -> str:
+    return get_settings().analyze_rate_limit
+
+
 @router.post("/auth/register", status_code=201)
 @limiter.limit(_auth_rate_limit)
 def register(request: Request, credentials: Credentials, session: Session = Depends(get_session)) -> dict:
@@ -61,7 +69,7 @@ def login(request: Request, credentials: Credentials, session: Session = Depends
 
 
 @router.post("/auth/refresh")
-@limiter.limit("10/minute")
+@limiter.limit(_refresh_rate_limit)
 def refresh(request: Request, session: Session = Depends(get_session)) -> dict:
     raw_token = request.cookies.get("tracemind_refresh", "")
     if not raw_token:
@@ -109,9 +117,10 @@ def refresh(request: Request, session: Session = Depends(get_session)) -> dict:
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(request: Request, session: Session = Depends(get_session), user: UserModel = Depends(get_current_user)) -> Response:
+@limiter.limit(_refresh_rate_limit)
+def logout(request: Request, session: Session = Depends(get_session)) -> Response:
     raw_token = request.cookies.get("tracemind_refresh", "")
-    token = session.scalar(select(RefreshTokenModel).where(RefreshTokenModel.token_hash == hash_token(raw_token), RefreshTokenModel.user_id == user.id)) if raw_token else None
+    token = session.scalar(select(RefreshTokenModel).where(RefreshTokenModel.token_hash == hash_token(raw_token))) if raw_token else None
     if token is not None and token.revoked_at is None:
         token.revoked_at = datetime.now(UTC)
         session.commit()
@@ -137,6 +146,7 @@ def health() -> dict[str, Any]:
 
 
 @router.post("/analyze")
+@limiter.limit(_analyze_rate_limit)
 async def analyze(
     request: Request,
     settings: Settings = Depends(get_settings),
@@ -156,9 +166,9 @@ async def analyze(
             config=config,
         )
     except ValidationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     except PydanticValidationError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=_format_pydantic_error(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=_format_pydantic_error(exc)) from exc
 
 
 def _analyze_and_persist(
@@ -186,10 +196,15 @@ def _analyze_and_persist(
 def list_history(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    include_events: bool = Query(default=False),
     session: Session = Depends(get_session),
     user: UserModel = Depends(get_current_user),
 ) -> dict:
-    return {"runs": repository.list_runs(session, user.id, limit=limit, offset=offset), "limit": limit, "offset": offset}
+    return {
+        "runs": repository.list_runs(session, user.id, limit=limit, offset=offset, include_events=include_events),
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 @router.get("/history/{run_id}")
@@ -208,6 +223,13 @@ def get_history_events(run_id: str, session: Session = Depends(get_session), use
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
+@router.delete("/history")
+def clear_history(session: Session = Depends(get_session), user: UserModel = Depends(get_current_user)) -> Response:
+    repository.delete_all_runs(session, user.id)
+    session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.delete("/history/{run_id}")
 def delete_history_run(run_id: str, session: Session = Depends(get_session), user: UserModel = Depends(get_current_user)) -> Response:
     try:
@@ -221,7 +243,13 @@ def delete_history_run(run_id: str, session: Session = Depends(get_session), use
 
 def _validate_content_length(request: Request, settings: Settings) -> None:
     value = request.headers.get("content-length")
-    if value and int(value) > settings.max_upload_size_bytes:
+    if not value:
+        return
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid Content-Length header.") from exc
+    if parsed > settings.max_upload_size_bytes:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=f"Upload exceeds the {settings.max_upload_size_mb} MB limit.")
 
 

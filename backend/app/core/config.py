@@ -22,13 +22,20 @@ class Settings(BaseSettings):
     jwt_secret: str = "local-development-secret-change-before-deploy-32chars"
     access_token_minutes: int = Field(default=10, ge=1, le=60)
     refresh_token_days: int = Field(default=14, ge=1, le=90)
-    auth_enabled: bool = True
     auth_rate_limit: str = "5/minute"
+    refresh_rate_limit: str = "10/minute"
+    analyze_rate_limit: str = "30/minute"
 
     @model_validator(mode="after")
     def require_production_secret(self):
         if self.app_env == "production":
-            if self.jwt_secret.startswith("local-") or len(self.jwt_secret) < 32 or len(set(self.jwt_secret)) < 16:
+            lowered = self.jwt_secret.lower()
+            if (
+                lowered.startswith(("local-", "replace-"))
+                or "change-before-deploy" in lowered
+                or len(self.jwt_secret) < 32
+                or len(set(self.jwt_secret)) < 16
+            ):
                 raise ValueError("JWT_SECRET must be a unique, high-entropy secret of at least 32 characters in production.")
             if "*" in self.cors_origins:
                 raise ValueError("CORS_ORIGINS cannot contain '*' when credentialed production requests are enabled.")

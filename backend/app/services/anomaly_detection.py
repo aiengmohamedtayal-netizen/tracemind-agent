@@ -138,6 +138,10 @@ def _severity(score: float, is_anomaly: bool) -> str:
     return "medium"
 
 
+def _in_bucket(score: float, lower: float, upper: float, *, include_upper: bool) -> bool:
+    return lower <= score <= upper if include_upper else lower <= score < upper
+
+
 def _score_distribution(events: list[dict]) -> list[dict]:
     edges = np.linspace(0.0, 1.0, 6)
     return [
@@ -145,8 +149,8 @@ def _score_distribution(events: list[dict]) -> list[dict]:
             "bucket_label": f"{edges[i]:.1f}–{edges[i + 1]:.1f}",
             "min_score": round(float(edges[i]), 2),
             "max_score": round(float(edges[i + 1]), 2),
-            "normal_count": int(sum(not event["is_anomaly"] and (edges[i] <= event["anomaly_score"] < edges[i + 1] or i == 4 and event["anomaly_score"] <= edges[i + 1]) for event in events)),
-            "anomaly_count": int(sum(event["is_anomaly"] and (edges[i] <= event["anomaly_score"] < edges[i + 1] or i == 4 and event["anomaly_score"] <= edges[i + 1]) for event in events)),
+            "normal_count": int(sum(not event["is_anomaly"] and _in_bucket(event["anomaly_score"], float(edges[i]), float(edges[i + 1]), include_upper=(i == 4)) for event in events)),
+            "anomaly_count": int(sum(event["is_anomaly"] and _in_bucket(event["anomaly_score"], float(edges[i]), float(edges[i + 1]), include_upper=(i == 4)) for event in events)),
         }
         for i in range(5)
     ]

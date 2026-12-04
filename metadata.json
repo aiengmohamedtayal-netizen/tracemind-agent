@@ -1,6 +1,6 @@
 {
   "name": "TraceMind",
-  "description": "Event-log anomaly detection, Particle Swarm Optimization (PSO) action selection, and Intelligent Agent decision support dashboard.",
+  "description": "Read-only event-log anomaly detection, Particle Swarm Optimization (PSO) action selection, and incident triage platform.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }
